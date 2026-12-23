@@ -1,0 +1,133 @@
+name: Windows and Linux release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+jobs:
+  windows-build:
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Validate version tag
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw "Tag must match vX.Y.Z with decimal components: $env:GITHUB_REF_NAME"
+          }
+
+      - name: Build Release x64
+        shell: pwsh
+        run: |
+          msbuild.exe .\sources\rodent-iv.sln `
+            -m `
+            -p:Configuration=Release `
+            -p:Platform=x64 `
+            -p:PlatformToolset=v143 `
+            -p:WindowsTargetPlatformVersion=10.0.19041.0
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Package Windows engine and data
+        shell: pwsh
+        run: |
+          $engine = Get-ChildItem -Path .\sources -Filter '*.exe' -File -Recurse |
+            Where-Object { $_.FullName -match '[\\/]x64[\\/]Release[\\/]' } |
+            Select-Object -First 1
+          if (-not $engine) {
+            throw 'Could not find the Release x64 engine executable.'
+          }
+
+          $packageDir = Join-Path $env:RUNNER_TEMP 'rodentIV-release'
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          Copy-Item -LiteralPath $engine.FullName -Destination (Join-Path $packageDir 'rodent.exe')
+          Copy-Item -Path .\books -Destination (Join-Path $packageDir 'books') -Recurse
+          Copy-Item -Path .\personalities -Destination (Join-Path $packageDir 'personalities') -Recurse
+          Compress-Archive -Path "$packageDir\*" -DestinationPath "$env:GITHUB_WORKSPACE\RodentIV-Windows-x64.zip" -Force
+
+          $dataPackageDir = Join-Path $env:RUNNER_TEMP 'rodentIV-data'
+          New-Item -ItemType Directory -Force -Path $dataPackageDir | Out-Null
+          Copy-Item -Path .\books -Destination (Join-Path $dataPackageDir 'books') -Recurse
+          Copy-Item -Path .\personalities -Destination (Join-Path $dataPackageDir 'personalities') -Recurse
+          $exeDataFiles = Get-ChildItem -Path .\exe -File -Force
+          if (-not $exeDataFiles) {
+            throw 'Could not find data files in the exe folder.'
+          }
+          $exeDataFiles | Copy-Item -Destination $dataPackageDir
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $dataPackageDir,
+            "$env:GITHUB_WORKSPACE\data.zip",
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false
+          )
+
+      - name: Upload Windows release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-assets
+          path: |
+            RodentIV-Windows-x64.zip
+            data.zip
+          if-no-files-found: error
+
+  linux-build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate version tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag must match vX.Y.Z with decimal components: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+
+      - name: Build and package Linux engine
+        shell: bash
+        run: |
+          mkdir -p mac
+          make -C sources
+          mv mac/rodentIV mac/rodent
+          tar -czf "$RUNNER_TEMP/RodentIV-Linux-x64.tar.gz" -C mac rodent
+
+      - name: Upload Linux release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-assets
+          path: ${{ runner.temp }}/RodentIV-Linux-x64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs:
+      - windows-build
+      - linux-build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-assets/* --generate-notes --repo "$GITHUB_REPOSITORY"
