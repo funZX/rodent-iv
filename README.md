@@ -1,44 +1,51 @@
-# rodent-iv
-trying to start a community effort based on Rodent IV
+# Rodent IV
 
-# rodent-iv
-trying to start a community effort based on Rodent IV
+Rodent IV is a UCI-compatible chess engine derived from Sungorus 1.4. The project includes the engine source, Polyglot opening books, and personality files that configure distinct playing styles. It is legacy software; small, carefully tested changes are preferred.
 
-If You add something to Rodent IV, keep in mind the following:
+## Build on Linux
 
-1. It's easier to work with small patches. They are more readable and cause
-   less problems in case of an error.
-   
-2. Starting with bugfixes reduces headache. Fixing things before adding some
-   great idea might accidentally do something good to implementation of Your
-   idea as well. Going the other way round causes bugs to breed.
+The engine is written in C++14 and builds with GNU Make and `g++`:
 
-3. If fixing a bug required writing some diagnostic code, then diagnostic 
-   code stays (perhaps under an #ifdef) because it might help with 
-   yet another bug.
+```sh
+mkdir -p mac
+make -C sources
+```
 
-4. With a non-functional patch, please test that it is non-functional: run 
-   bench command and compare node counts before and after the patch.
+The executable is written to `mac/rodentIV`. The `books/` and `personalities/` directories are separate runtime data; keep them accessible alongside the engine or configure the paths supported by Rodent.
 
-5. With an Elo-gaining patch, please run a test of at least 1000 games,
-   preferably more.
+## Releases
 
-6. With a feature-adding patch it gets more difficult. Strength is not 
-   the main goal of Rodent project, but creating personalities requires
-   some Elo to be thrown to the burner, sometimes in hundreds. And I would
-   like most personalities to be able to beat Fruit 2.1 to ensure they are
-   of decent GM strength. Default Rodent should at least keep 2900-3000 CCRL
-   rating. Improvement is nice, but optional.
-   
-7. Treat Rodent like legacy software. A lot of things in there require
-   refactoring, code quality is worse than chess quality, so tread carefully.
-   I had no training in IT when I started this project. It taught me enough
-   to get a job - and to notice that some of my code sucks.
-   
-8. Don't overdo automatic tuning. Rodent III lost a lot of style because of that,
-   and I had to revert many changes.
-   
-9. Please don't remove quirks and features. They make Rodent what it is.
+Push a version tag in the form `vX.Y.Z` (for example, `v1.2.3`) to trigger the GitHub Actions release workflow. The workflow builds Windows and Linux binaries, then publishes them with a separate `data.zip` containing the opening books, personalities, and files from `exe/`.
 
-10. Enjoy. Rodent is meant to be fun.
+## Inspect a Polyglot book
 
+`tools/check_book.py` inspects a Polyglot `.bin` opening book using [`python-chess`](https://python-chess.readthedocs.io/). Run it with [uv](https://docs.astral.sh/uv/), which installs the script's declared dependency:
+
+```sh
+uv run tools/check_book.py book.bin "e4"
+```
+
+The optional move sequence accepts SAN or UCI moves. Omit it to inspect the starting position. Use `--depth N` to display a continuation tree deeper than one ply; for example:
+
+```sh
+uv run tools/check_book.py book.bin "e4 c5" --depth 3
+```
+
+## Contributing
+
+If you add something to Rodent IV, keep the following in mind:
+
+1. Prefer small patches; they are easier to review and safer to fix.
+2. Starting with bug fixes reduces the risk of building features on faulty behavior.
+3. Keep useful diagnostic code, perhaps behind a compile-time flag.
+4. For non-functional changes, run the `bench` command and compare node counts.
+5. For Elo-focused changes, test at least 1,000 games when practical.
+6. Strength is not the only goal: personalities and playing style are important to Rodent.
+7. Treat Rodent as legacy software and tread carefully when refactoring.
+8. Avoid overdoing automatic tuning; it can remove the engine's style.
+9. Preserve the quirks and features that make Rodent what it is.
+10. Enjoy—Rodent is meant to be fun.
+
+## License
+
+Rodent IV is distributed under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE).
