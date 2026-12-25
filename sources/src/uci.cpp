@@ -18,6 +18,7 @@ If not, see <http://www.gnu.org/licenses/>.
 
 #include "rodent.h"
 #include "book.h"
+#include "humanlike_time.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -319,7 +320,18 @@ void ParseGo(POS *p, const char *ptr) {
     if (!strict_time) {
         int base = p->mSide == WC ? wtime : btime;
         int inc  = p->mSide == WC ? winc  : binc;
-        cEngine::SetMoveTime(base, inc, movestogo);
+        if (Par.humanLike && base >= 0) {
+            movestogo = rodent::normalizeHumanLikeMovesToGo(movestogo);
+            cEngine::SetMoveTime(base, inc, movestogo);
+            const int usable = rodent::humanLikeUsableClockTime(
+                base, movestogo, Glob.timeBuffer);
+            const int complexity = rodent::humanLikeComplexityPercent(
+                p->PieceCount(WC) + p->PieceCount(BC), p->InCheck());
+            cEngine::msMoveTime = rodent::applyHumanLikeTimeFactor(
+                cEngine::msMoveTime, usable, complexity);
+        } else {
+            cEngine::SetMoveTime(base, inc, movestogo);
+        }
     }
 
     // set global variables

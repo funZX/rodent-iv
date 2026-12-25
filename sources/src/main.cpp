@@ -113,6 +113,8 @@ int main() {
     cEngine::InitSearch();
     POS::Init();
     Glob.Init();
+    Par.humanLike = false;
+    Par.humanLikeSkill = 50;
 	Par.elo = 2800;
 	Par.SetSpeed(Par.elo); // no longer part of DefaultWeights
     // Par.DefaultWeights(); will be done later

@@ -66,6 +66,7 @@ If not, see <http://www.gnu.org/licenses/>.
 #include <cstdint>
 #include <cinttypes>
 #include <string>
+#include "humanlike_policy.h"
 #include "stringfunctions.h"
 
 //#define USE_TUNING
@@ -649,6 +650,8 @@ class cParam {
     int drawScore;
     eColor programSide;
     int searchSkill;
+    bool humanLike;
+    int humanLikeSkill;
     int npsLimit;
     int evalBlur;
     int hist_perc;
@@ -851,6 +854,8 @@ class cEngine {
     int mRootDepth;
     bool mFlRootChoice;
 	int mEngSide;
+    std::vector<rodent::HumanLikeCandidate> mRootCandidates;
+    std::vector<rodent::HumanLikeCandidate> mCompletedRootCandidates;
 
 #ifdef USE_TUNING
 

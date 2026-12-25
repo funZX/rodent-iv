@@ -191,6 +191,9 @@ void PrintUciOptions() {
     printfUciOut("option name UseBook type check default %s\n", Par.useBook ? "true" : "false");
     printfUciOut("option name VerboseBook type check default %s\n", Par.verboseBook ? "true" : "false");
     printfUciOut("option name MobilityRebalancing type check default %s\n", Par.useMobilityRebalancing ? "true" : "false");
+    // Human-like behavior is deliberately opt-in and separate from SearchSkill/UCI_Elo.
+    printfUciOut("option name HumanLike type check default false\n");
+    printfUciOut("option name HumanLikeSkill type spin default 50 min 0 max 100\n");
 
     if (!Glob.useBooksFromPers || !Glob.usePersonalityFiles) {
         printfUciOut("option name BookFilter type spin default %d min 0 max 100\n", Par.bookFilter);
@@ -465,6 +468,17 @@ void ParseSetoption(const char *ptr) {
         valuebool(Par.verboseBook, value);
     } else if (strcmp(name, "mobilityrebalancing") == 0)                     {
     valuebool(Par.useMobilityRebalancing, value);
+    } else if (strcmp(name, "humanlike") == 0)                               {
+        if (!Glob.isReadingPersonality)
+            valuebool(Par.humanLike, value);
+    } else if (strcmp(name, "humanlikeskill") == 0)                          {
+        if (!Glob.isReadingPersonality) {
+            char *end = NULL;
+            const long skill = strtol(value, &end, 10);
+            if (end != value && *end == '\0') {
+                Par.humanLikeSkill = skill < 0 ? 0 : (skill > 100 ? 100 : (int)skill);
+            }
+        }
     } else if (strcmp(name, "searchskill") == 0)                             {
         Par.searchSkill = atoi(value);
         Glob.shouldClear = true;
