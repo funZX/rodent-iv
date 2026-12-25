@@ -21,9 +21,6 @@ If not, see <http://www.gnu.org/licenses/>.
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
-#include <mutex>
-
-#include "humanlike_rng.h"
 
 // bench 16 31281168 nodes searched in 28031, speed 1115909 nps (Score: 2.590)
 
@@ -39,18 +36,6 @@ const int cEngine::mscSelectiveDepth = Max(Max(mscSnpDepth, mscRazorDepth), mscF
 const int cEngine::mscRazorMargin[5] = { 0, 300, 360, 420, 480 };
 const int cEngine::mscFutMargin[7] = { 0, 100, 150, 200, 250, 300, 400 };
 int cEngine::msLmrSize[2][MAX_PLY][MAX_MOVES];
-
-namespace {
-
-int SelectHumanLikeMove(const std::vector<rodent::HumanLikeCandidate>& candidates,
-                        int skill) {
-    static std::mutex rngMutex;
-    static rodent::HumanLikeRng rng(static_cast<std::uint64_t>(GetMS()));
-    std::lock_guard<std::mutex> lock(rngMutex);
-    return rodent::selectHumanLikeCandidate(candidates, skill, rng);
-}
-
-} // namespace
 
 void cParam::InitAsymmetric(POS *p) {
 
@@ -137,8 +122,6 @@ void cEngine::InitSearch() { // static init function
 void cEngine::Think(POS *p) {
 
     POS curr[1];
-    mRootCandidates.clear();
-    mCompletedRootCandidates.clear();
     mPvEng[0] = 0; // clear engine's move
     mPvEng[1] = 0; // clear ponder move
     Glob.ClearAvoidList();
@@ -147,13 +130,6 @@ void cEngine::Think(POS *p) {
     *curr = *p;
     AgeHist();
     Iterate(curr, mPvEng);
-    if (Par.humanLike && Glob.multiPv == 1 && mCompletedRootCandidates.size() > 1) {
-        const int chosenMove = SelectHumanLikeMove(mCompletedRootCandidates, Par.humanLikeSkill);
-        if (chosenMove && p->Legal(chosenMove) && chosenMove != mPvEng[0]) {
-            mPvEng[0] = chosenMove;
-            mPvEng[1] = 0; // the searched ponder line belongs to the original PV move
-        }
-    }
     mEngSide = p->mSide;
 
     if (Glob.useTaunting) {
@@ -373,9 +349,6 @@ void cEngine::Iterate(POS *p, int *pv) {
             break;
         }
 
-        if (Par.humanLike && Glob.multiPv == 1)
-            mCompletedRootCandidates = mRootCandidates;
-
         Glob.gameValue = cur_val;
 
         // Shorten search if there is only one root move available
@@ -459,13 +432,11 @@ int cEngine::Widen(POS *p, int depth, int *pv, int lastScore) {
 
 int cEngine::SearchRoot(POS *p, int ply, int alpha, int beta, int depth, int *pv) {
 
-    const bool collectHumanLike = !ply && Par.humanLike && Glob.multiPv == 1;
     int best, score = -INF, move, newDepth, new_pv[MAX_PLY];
     int moveType, reduction, victim, last_capt, hashFlag;
     int singMove = -1, singScore = -INF;
     int movesTried = 0;
     int mv_played[MAX_MOVES];
-    std::vector<rodent::HumanLikeCandidate> rootCandidates;
     int quiet_tried = 0;
     int mv_hist_score = 0;
     MOVES m[1];
@@ -680,9 +651,6 @@ int cEngine::SearchRoot(POS *p, int ply, int alpha, int beta, int depth, int *pv
         if (ShouldAbortSearch()) 
             return 0;
 
-        if (collectHumanLike)
-            rootCandidates.push_back({move, score});
-
         // BETA CUTOFF
 
         if (score >= beta) {
@@ -721,9 +689,6 @@ int cEngine::SearchRoot(POS *p, int ply, int alpha, int beta, int depth, int *pv
 
     if (best == -INF)
         return p->InCheck() ? -MATE + ply : p->DrawScore();
-
-    if (collectHumanLike && !Glob.abortSearch)
-        mRootCandidates.swap(rootCandidates);
 
     // SAVE RESULT IN THE TRANSPOSITION TABLE
 
