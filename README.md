@@ -13,17 +13,6 @@ make -C sources
 
 The executable is written to `mac/rodentIV`. The `books/` and `personalities/` directories are separate runtime data; keep them accessible alongside the engine or configure the paths supported by Rodent.
 
-## Human-like play
-
-Rodent's experimental HumanLike mode varies its choice among searched root moves and adjusts clock-based thinking time using a simple position-complexity heuristic. It is controlled by the UCI check option `HumanLike`, which defaults to `false`. Enable it and set its skill with:
-
-```text
-setoption name HumanLike value true
-setoption name HumanLikeSkill value 35
-```
-
-`HumanLikeSkill` is a UCI spin option with default `50` and range `0` to `100`. At 0, Rodent chooses uniformly among the searched candidates; at 100, it always chooses the best-scoring candidate. Intermediate settings increasingly favor the best candidate. The mode may add up to 12% to clock-based thinking time, within the usable clock budget. Explicit `movetime`, `depth`, and `nodes` limits, as well as `infinite` and `ponder`, are unchanged. This behavior is experimental and has not been calibrated against human-game data.
-
 ## Releases
 
 Push a version tag in the form `vX.Y.Z` (for example, `v1.2.3`) to trigger the GitHub Actions release workflow. The workflow builds Windows and Linux binaries, then publishes them with a separate `data.zip` containing the opening books, personalities, and files from `exe/`.
