@@ -32,20 +32,20 @@ python3 - "$repo_root/personalities/basic.ini" "$repo_root/personalities" <<'PY'
   | tee "$evidence_dir/personality-manifest.txt"
 from pathlib import Path
 import sys
+import re
 
 config_path = Path(sys.argv[1])
 personalities_dir = Path(sys.argv[2])
 mappings = []
+mapping_pattern = re.compile(r"([A-Za-z0-9_-]+)=([A-Za-z0-9_.-]+\.txt)")
 
 for line_number, line in enumerate(config_path.read_text(encoding="utf-8").splitlines(), 1):
     if "=" not in line:
         continue
-    personality, filename = (value.strip() for value in line.split("=", 1))
-    filename = filename.split(";", 1)[0].strip()
-    if not filename.endswith(".txt"):
-        continue
-    if not personality or Path(filename).name != filename:
-        raise SystemExit(f"Invalid personality mapping on line {line_number}: {line}")
+    mapping = mapping_pattern.fullmatch(line)
+    if mapping is None:
+        raise SystemExit(f"Unsupported personality mapping syntax on line {line_number}: {line}")
+    personality, filename = mapping.groups()
     path = personalities_dir / filename
     if not path.is_file() or path.stat().st_size == 0:
         raise SystemExit(f"Missing or empty personality file on line {line_number}: {filename}")

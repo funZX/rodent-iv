@@ -45,12 +45,10 @@ function getMappedPersonalityFiles() {
   const contents = FS.readFile('/personalities/basic.ini', { encoding: 'utf8' });
   const files = new Set();
   for (const line of contents.split(/\r?\n/)) {
-    const mapping = /^\s*([^=]+?)\s*=\s*([^;\s]+\.txt)\s*(?:;.*)?$/i.exec(line);
-    if (!mapping) continue;
+    if (!line.includes('=')) continue;
+    const mapping = /^([A-Za-z0-9_-]+)=([A-Za-z0-9_.-]+\.txt)$/.exec(line);
+    if (!mapping) throw new Error(`Unsupported personality mapping syntax: ${line}`);
     const filename = mapping[2];
-    if (filename.includes('/') || filename.includes('\\')) {
-      throw new Error(`Invalid personality filename in basic.ini: ${filename}`);
-    }
     files.add(filename);
   }
   if (files.size === 0) throw new Error('No personality mappings found in basic.ini.');
