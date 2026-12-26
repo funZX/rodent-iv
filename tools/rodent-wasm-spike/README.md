@@ -31,6 +31,8 @@ Emscripten, Rust, Node packages, or browser tooling locally.
 - Workflow actions are pinned to immutable commit SHAs.
 - Compile with `-DNO_THREADS`. Emscripten pthreads are off by default; do not
   add `-pthread` or `-sPTHREADS=0`.
+- The Worker startup config sets `Ponder` to false; native Rodent defaults are
+  unchanged.
 - This C++-only spike does not install or provision Rust or
   `wasm32-unknown-unknown`.
 

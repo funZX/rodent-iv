@@ -61,6 +61,7 @@
       async function runChecks() {
         const engineSetup = [
           'uci',
+          'setoption name Ponder value false',
           'isready',
           'setoption name Verbose value true',
           'setoption name Personality value Dynamic',
