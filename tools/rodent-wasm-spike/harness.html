@@ -16,6 +16,15 @@
         report(`FAIL ${error instanceof Error ? error.stack : String(error)}`);
         document.documentElement.dataset.status = 'failed';
       };
+      const recordWorkerStage = (name, data) => {
+        const detail = Object.entries(data)
+          .filter(([key]) => key !== 'type' && key !== 'stage')
+          .map(([key, value]) => `${key}=${value}`)
+          .join(' ');
+        const message = `${name}: ${data.stage}${detail ? ` ${detail}` : ''}`;
+        report(message);
+        if (navigator.sendBeacon) navigator.sendBeacon('/__spike_log', message);
+      };
       const waitForWorker = (name, commands, onMessage = () => {}) => new Promise((resolve, reject) => {
         const worker = new Worker('./engine-worker.js');
         const lines = [];
@@ -24,17 +33,20 @@
           reject(new Error(`${name} Worker timed out.`));
         }, 20000);
         worker.onerror = (event) => {
+          recordWorkerStage(name, { stage: 'worker-error', detail: event.message });
           clearTimeout(timer);
           worker.terminate();
           reject(new Error(`${name} Worker error: ${event.message}`));
         };
         worker.onmessage = ({ data }) => {
+          if (data.type === 'stage') recordWorkerStage(name, data);
           if (data.type === 'uci') {
             lines.push(data.line);
             if (/^bestmove /.test(data.line)) worker.postMessage({ type: 'command', line: 'quit' });
           }
           if (data.type === 'stderr') report(`${name} stderr: ${data.line}`);
           if (data.type === 'error') {
+            recordWorkerStage(name, { stage: 'worker-error', detail: data.message });
             clearTimeout(timer);
             worker.terminate();
             reject(new Error(`${name}: ${data.message}`));
@@ -42,6 +54,7 @@
           }
           onMessage(data, worker, lines);
           if (data.type === 'finished') {
+            recordWorkerStage(name, { stage: 'worker-finished' });
             clearTimeout(timer);
             worker.terminate();
             resolve(lines);

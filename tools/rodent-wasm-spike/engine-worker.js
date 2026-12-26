@@ -55,6 +55,10 @@ function getMappedPersonalityFiles() {
   return [...files].sort();
 }
 
+function reportStage(stage, details = {}) {
+  self.postMessage({ type: 'stage', stage, ...details });
+}
+
 function startEngine(commands) {
   if (started) throw new Error('Rodent Worker can only be started once.');
   if (!Array.isArray(commands) || commands.some((line) => typeof line !== 'string')) {
@@ -63,6 +67,7 @@ function startEngine(commands) {
   started = true;
   commands.forEach(enqueueCommand);
   engineScriptUrl = new URL('../rodent.js', self.location.href).href;
+  reportStage('run-received', { commandCount: commands.length });
 
   self.Module = {
     locateFile: (path) => new URL(path, engineScriptUrl).href,
@@ -85,10 +90,13 @@ function startEngine(commands) {
       });
       FS.init(readInputCharacter, emitOutputCharacter, emitOutputCharacter);
       self.postMessage({ type: 'data-ready', files });
+      reportStage('pre-run-assets-ready', { assetCount: files.length });
     }],
     postRun: [() => self.postMessage({ type: 'finished' })],
   };
+  reportStage('importing-engine', { url: engineScriptUrl });
   importScripts(engineScriptUrl);
+  reportStage('engine-import-returned');
 }
 
 self.onmessage = ({ data }) => {
