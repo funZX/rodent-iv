@@ -41,6 +41,22 @@ function emitOutputCharacter(character) {
   }
 }
 
+function getMappedPersonalityFiles() {
+  const contents = FS.readFile('/personalities/basic.ini', { encoding: 'utf8' });
+  const files = new Set();
+  for (const line of contents.split(/\r?\n/)) {
+    const mapping = /^\s*([^=]+?)\s*=\s*([^;\s]+\.txt)\s*(?:;.*)?$/i.exec(line);
+    if (!mapping) continue;
+    const filename = mapping[2];
+    if (filename.includes('/') || filename.includes('\\')) {
+      throw new Error(`Invalid personality filename in basic.ini: ${filename}`);
+    }
+    files.add(filename);
+  }
+  if (files.size === 0) throw new Error('No personality mappings found in basic.ini.');
+  return [...files].sort();
+}
+
 function startEngine(commands) {
   if (started) throw new Error('Rodent Worker can only be started once.');
   if (!Array.isArray(commands) || commands.some((line) => typeof line !== 'string')) {
@@ -58,11 +74,11 @@ function startEngine(commands) {
     preRun: [() => {
       const requiredFiles = [
         '/books/guide.bin',
-        '/books/guide/simple.bin',
+        '/books/guide/active.bin',
         '/books/rodent.bin',
         '/personalities/basic.ini',
         '/personalities/default.txt',
-        '/personalities/simple.txt',
+        ...getMappedPersonalityFiles().map((filename) => `/personalities/${filename}`),
       ];
       const files = requiredFiles.map((path) => {
         const stat = FS.stat(path);

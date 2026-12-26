@@ -63,7 +63,7 @@
           'uci',
           'isready',
           'setoption name Verbose value true',
-          'setoption name Personality value Simple',
+          'setoption name Personality value Dynamic',
         ];
         const dataLines = await waitForWorker('Rodent data access', [
           ...engineSetup,
@@ -77,10 +77,10 @@
         });
         requireLine(dataLines, /^uciok$/, 'Rodent did not complete uci/uciok.');
         requireLine(dataLines, /^readyok$/, 'Rodent did not complete isready/readyok.');
-        requireLine(dataLines, /reading personality 'simple\.txt' \(success\)/i, 'Rodent did not load Simple as simple.txt.');
-        requireLine(dataLines, /probing 'guide\/simple\.bin'/i, 'Rodent did not probe Simple’s bundled guide book.');
+        requireLine(dataLines, /reading personality 'dynamic\.txt' \(success\)/i, 'Rodent did not load Dynamic as dynamic.txt.');
+        requireLine(dataLines, /probing 'guide\/active\.bin'/i, 'Rodent did not probe Dynamic’s bundled guide book.');
         requireStartPositionBestmove(dataLines, 'Book-backed UCI session did not return a legal start-position bestmove.');
-        report('PASS UCI and ready handshakes; Simple personality and bundled book were accessed.');
+        report('PASS UCI and ready handshakes; Dynamic personality and bundled books were accessed.');
 
         const searchLines = await waitForWorker('Rodent real search', [
           ...engineSetup,

@@ -34,11 +34,12 @@ Emscripten, Rust, Node packages, or browser tooling locally.
 - This C++-only spike does not install or provision Rust or
   `wasm32-unknown-unknown`.
 
-The fork's `Simple` personality is `personalities/simple.txt`. The required
-data checks cover `books/guide.bin`, `books/guide/simple.bin`, `books/rodent.bin`,
-`personalities/basic.ini`, `personalities/default.txt`, and
-`personalities/simple.txt`. This fork does not contain `alekhine.txt` and the
-spike does not assume it exists.
+The test selects the fork's `Dynamic` personality, `personalities/dynamic.txt`,
+which uses `guide/active.bin` and `rodent.bin`. The build preflight parses all
+`.txt` mappings in `personalities/basic.ini` and verifies every mapped file;
+the Worker repeats those checks against preloaded MEMFS. Emscripten preloads the
+entire `personalities/` directory, so every mapped personality remains
+available to consumers, not just `Dynamic`.
 
 ## CI-only commands
 
@@ -61,7 +62,7 @@ The Worker harness exercises the engine's actual UCI loop:
 
 1. `uci` / `uciok` and `isready` / `readyok`.
 2. Preloaded book and personality files are stat-checked in MEMFS; the engine
-   selects `Simple` (`simple.txt`) and probes `guide/simple.bin`.
+   selects `Dynamic` (`dynamic.txt`) and probes `guide/active.bin`.
 3. A book-disabled depth-3 real search must report iterations and return a
    valid start-position `bestmove`.
 4. The harness posts `stop` to an active infinite search after observing

@@ -13,25 +13,51 @@ fi
 
 for asset in \
   books/guide.bin \
-  books/guide/simple.bin \
+  books/guide/active.bin \
   books/rodent.bin \
   personalities/basic.ini \
   personalities/default.txt \
-  personalities/simple.txt; do
+  personalities/dynamic.txt; do
   if [[ ! -s "$repo_root/$asset" ]]; then
     printf 'Missing or empty fork asset: %s\n' "$asset" >&2
     exit 1
   fi
 done
 
-if [[ -e "$repo_root/personalities/alekhine.txt" ]]; then
-  printf '%s\n' 'Unexpected Alekhine fixture; this fork uses Simple -> simple.txt.' >&2
-  exit 1
-fi
-
 mkdir -p "$build_dir" "$evidence_dir"
 source_commit="$(git -C "$repo_root" rev-parse HEAD)"
 baseline_commit="d8f43ae76c9103f41e3d2d76186e781ab9d911c4"
+
+python3 - "$repo_root/personalities/basic.ini" "$repo_root/personalities" <<'PY' \
+  | tee "$evidence_dir/personality-manifest.txt"
+from pathlib import Path
+import sys
+
+config_path = Path(sys.argv[1])
+personalities_dir = Path(sys.argv[2])
+mappings = []
+
+for line_number, line in enumerate(config_path.read_text(encoding="utf-8").splitlines(), 1):
+    if "=" not in line:
+        continue
+    personality, filename = (value.strip() for value in line.split("=", 1))
+    filename = filename.split(";", 1)[0].strip()
+    if not filename.endswith(".txt"):
+        continue
+    if not personality or Path(filename).name != filename:
+        raise SystemExit(f"Invalid personality mapping on line {line_number}: {line}")
+    path = personalities_dir / filename
+    if not path.is_file() or path.stat().st_size == 0:
+        raise SystemExit(f"Missing or empty personality file on line {line_number}: {filename}")
+    mappings.append((personality, filename))
+
+if not mappings:
+    raise SystemExit(f"No .txt personality mappings found in {config_path}")
+
+for personality, filename in mappings:
+    print(f"{personality}={filename}")
+print(f"Verified {len(mappings)} personality mappings.")
+PY
 
 em++ "$repo_root"/sources/src/*.cpp \
   -std=c++14 \
@@ -59,7 +85,7 @@ cp "$repo_root/LICENSE" "$evidence_dir/LICENSE"
   printf 'License: GPL-3.0-or-later (see LICENSE)\n'
   printf 'Emscripten SDK: 4.0.10 (emsdk commit 62a853cd3b3134398ce85cde8bb5cbb2ef0194cb)\n'
   printf 'Threading: -DNO_THREADS; pthreads omitted (Emscripten default)\n'
-  printf 'Data: guide.bin, guide/simple.bin, rodent.bin, basic.ini, default.txt, simple.txt; no alekhine.txt\n'
+  printf 'Data: guide.bin, guide/active.bin, rodent.bin, basic.ini, default.txt; all mapped personalities verified\n'
   printf '\n'
   em++ --version
   printf '\n'
