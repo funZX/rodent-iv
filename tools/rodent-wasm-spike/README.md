@@ -56,6 +56,18 @@ consumes these aliases literally. Emscripten preloads the entire
 `personalities/` directory, so every mapped personality remains available to
 consumers, not just `Dynamic`.
 
+The Worker starts the engine through the explicitly exported C entrypoint
+`rodent_run` after `onRuntimeInitialized` and MEMFS validation. That entrypoint
+performs Rodent initialization and enters the UCI loop; the Emscripten `main()`
+is intentionally a no-op, and startup uses `-sINVOKE_RUN=0`. The Worker awaits
+`Module.ccall('rodent_run', null, [], [], { async: true })` and reports
+`finished` only when that Promise resolves. `postRun` is not used as an engine
+completion signal. The build uses Asyncify mode 1
+(`-sASYNCIFY=1`), `-sEXIT_RUNTIME=0`,
+`-sEXPORTED_FUNCTIONS=['_rodent_run']`, and
+`-sEXPORTED_RUNTIME_METHODS=['ccall']`; the Worker message listener remains
+active while the Asyncify call is suspended so it can enqueue `stop`.
+
 ## CI-only commands
 
 After the workflow provisions the pinned SDK:

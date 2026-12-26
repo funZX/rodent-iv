@@ -26,6 +26,25 @@ If not, see <http://www.gnu.org/licenses/>.
     #include <emscripten.h>
 #endif
 
+#if defined(__EMSCRIPTEN__) && defined(RODENT_WASM_SPIKE_DIAGNOSTICS)
+EM_JS(void, RodentWasmYieldProbe, (int phase), {
+    const stages = ['search-yield-entered', 'search-yield-resumed'];
+    self.postMessage({ type: 'stage', stage: stages[phase] || 'search-yield-unknown' });
+});
+static unsigned int msRodentYieldProbeCount = 0;
+
+static bool BeginRodentYieldProbe() {
+    if (msRodentYieldProbeCount >= 4) return false;
+    msRodentYieldProbeCount++;
+    RodentWasmYieldProbe(0);
+    return true;
+}
+
+static void EndRodentYieldProbe(bool trace) {
+    if (trace) RodentWasmYieldProbe(1);
+}
+#endif
+
 // bench 16 31281168 nodes searched in 28031, speed 1115909 nps (Score: 2.590)
 
 const int cEngine::mscSnpDepth = 7;       // max depth at which static null move pruning is applied
@@ -1337,8 +1356,14 @@ void cEngine::Slowdown() {
 	if (!Par.useWeakening) {
 		if (TimeTestIntervalReached()) {
 #if defined(__EMSCRIPTEN__)
+#if defined(RODENT_WASM_SPIKE_DIAGNOSTICS)
+            const bool traceYield = BeginRodentYieldProbe();
+#endif
             // Yield so Worker message events can enqueue UCI stop during search.
             emscripten_sleep(0);
+#if defined(RODENT_WASM_SPIKE_DIAGNOSTICS)
+            EndRodentYieldProbe(traceYield);
+#endif
 #endif
 			CheckTimeout();
         }
@@ -1346,8 +1371,15 @@ void cEngine::Slowdown() {
 		// each npsLimit will waste 10ms.
 		// So I think it's ok to check EVERYTIME when here:
 #if defined(__EMSCRIPTEN__)
-        if (TimeTestIntervalReached())
+        if (TimeTestIntervalReached()) {
+#if defined(RODENT_WASM_SPIKE_DIAGNOSTICS)
+            const bool traceYield = BeginRodentYieldProbe();
+#endif
             emscripten_sleep(0);
+#if defined(RODENT_WASM_SPIKE_DIAGNOSTICS)
+            EndRodentYieldProbe(traceYield);
+#endif
+        }
 #endif
 		CheckTimeout();
 	}

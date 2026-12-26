@@ -61,10 +61,47 @@ function reportStage(stage, details = {}) {
 
 function describeError(error) {
   if (error === null || typeof error !== 'object') return String(error);
-  return ['name', 'message', 'code', 'errno', 'path']
+  return ['name', 'message', 'code', 'errno', 'path', 'stack']
     .map((key) => error[key] === undefined ? null : `${key}=${error[key]}`)
     .filter(Boolean)
     .join(' ') || String(error);
+}
+
+function reportRodentRunFailure(error) {
+  if (error?.name === 'ExitStatus' && error.status === 0) {
+    reportStage('engine-exited-cleanly');
+    self.postMessage({ type: 'finished' });
+    return;
+  }
+  self.postMessage({
+    type: 'error',
+    message: `Rodent UCI loop failed: ${describeError(error)}`,
+  });
+}
+
+function startRodentRun() {
+  let runPromise;
+  reportStage('rodent-ccall-starting');
+  try {
+    runPromise = Module.ccall('rodent_run', null, [], [], { async: true });
+  } catch (error) {
+    reportStage('rodent-ccall-threw', { detail: describeError(error) });
+    reportRodentRunFailure(error);
+    return;
+  }
+
+  reportStage('rodent-ccall-returned', {
+    thenable: Boolean(runPromise && typeof runPromise.then === 'function'),
+  });
+  Promise.resolve(runPromise)
+    .then(() => {
+      reportStage('rodent-ccall-resolved');
+      self.postMessage({ type: 'finished' });
+    })
+    .catch((error) => {
+      reportStage('rodent-ccall-rejected', { detail: describeError(error) });
+      reportRodentRunFailure(error);
+    });
 }
 
 reportStage('worker-script-loaded');
@@ -117,8 +154,8 @@ function startEngine(commands) {
         });
         throw error;
       }
+      startRodentRun();
     },
-    postRun: [() => self.postMessage({ type: 'finished' })],
   };
   reportStage('importing-engine', { url: engineScriptUrl });
   importScripts(engineScriptUrl);
