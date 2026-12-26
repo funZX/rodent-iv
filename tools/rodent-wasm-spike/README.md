@@ -17,8 +17,10 @@ must be checked in alongside `package.json`.
   `git rev-parse HEAD` in its evidence. The baseline above is not that SHA.
 - License: GPL-3.0-or-later; preserve the fork's `LICENSE` and source notices.
   The build evidence includes a copy of that license. This spike does not
-  publish a compiled engine artifact; a later distribution must make the
-  corresponding modified source available.
+  publish a compiled engine artifact. Versioned distribution is handled
+  separately by `.github/workflows/release.yml`, which builds
+  `RodentIV-WebAssembly.zip` from the tagged source and includes the license
+  and build manifest.
 - The source adaptation is dated 2026-12-26 and limited to Emscripten's
   Worker-backed UCI input poll and cooperative search yield. Native code paths
   remain unchanged behind `__EMSCRIPTEN__`.

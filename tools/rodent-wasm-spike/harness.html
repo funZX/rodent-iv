@@ -115,6 +115,54 @@
         requireStartPositionBestmove(dataLines, 'Book-backed UCI session did not return a legal start-position bestmove.');
         report('PASS UCI and ready handshakes; Dynamic personality and bundled books were accessed.');
 
+        let delayedReadyBarriers = 0;
+        const delayedLines = await waitForWorker('Rodent delayed UCI input', [
+          'setoption name Ponder value false',
+        ], (message, worker) => {
+          if (message.type === 'data-ready') {
+            worker.postMessage({ type: 'command', line: 'uci' });
+          }
+          if (message.type === 'uci' && message.line === 'uciok') {
+            for (const command of [
+              'setoption name Hash value 64',
+              'setoption name Threads value 1',
+              'setoption name Personality value Dynamic',
+              'setoption name Ponder value false',
+              'setoption name UseBook value false',
+            ]) {
+              worker.postMessage({ type: 'command', line: command });
+            }
+            worker.postMessage({ type: 'command', line: 'isready' });
+          }
+          if (message.type === 'uci' && message.line === 'readyok') {
+            delayedReadyBarriers += 1;
+            if (delayedReadyBarriers === 1) {
+              for (const command of [
+                'setoption name UCI_Chess960 value false',
+                'setoption name UCI_Elo value 2000',
+                'setoption name UCI_LimitStrength value true',
+                'ucinewgame',
+                'isready',
+              ]) {
+                worker.postMessage({ type: 'command', line: command });
+              }
+            } else if (delayedReadyBarriers === 2) {
+              worker.postMessage({ type: 'command', line: 'position startpos' });
+              worker.postMessage({ type: 'command', line: 'go depth 3' });
+            }
+          }
+        });
+        requireLine(delayedLines, /^uciok$/, 'Delayed UCI command was not processed after data-ready.');
+        assert(
+          delayedLines.filter((line) => /^readyok$/.test(line)).length >= 2,
+          'Delayed initial and per-game readiness commands were not both processed.'
+        );
+        requireStartPositionBestmove(
+          delayedLines,
+          'Search after delayed Worker UCI setup did not return a legal start-position bestmove.'
+        );
+        report('PASS delayed UCI/game setup, search, and bestmove after data-ready.');
+
         const searchLines = await waitForWorker('Rodent real search', [
           ...engineSetup,
           'setoption name UseBook value false',
