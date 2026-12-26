@@ -41,6 +41,8 @@ must be checked in alongside `package.json`.
   add `-pthread` or `-sPTHREADS=0`.
 - The Worker startup config sets `Ponder` to false; native Rodent defaults are
   unchanged.
+- Rodent may still include a `ponder` prediction in `bestmove`; this does not
+  enable active pondering. The harness validates the optional move's UCI syntax.
 - This C++-only spike does not install or provision Rust or
   `wasm32-unknown-unknown`.
 

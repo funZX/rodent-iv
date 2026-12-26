@@ -75,9 +75,16 @@
         assert(lines.some((line) => expression.test(line)), message);
       };
       const requireStartPositionBestmove = (lines, message) => {
-        const legalStartMove = /^bestmove (?:a2a[34]|b2b[34]|c2c[34]|d2d[34]|e2e[34]|f2f[34]|g2g[34]|h2h[34]|b1[ac]3|g1[fh]3)$/;
+        const legalStartMove = /^(?:a2a[34]|b2b[34]|c2c[34]|d2d[34]|e2e[34]|f2f[34]|g2g[34]|h2h[34]|b1[ac]3|g1[fh]3)$/;
+        const uciMove = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
         const bestmoves = lines.filter((line) => /^bestmove\b/.test(line));
-        if (!bestmoves.some((line) => legalStartMove.test(line))) {
+        const hasLegalBestmove = bestmoves.some((line) => {
+          const match = /^bestmove (\S+)(?: ponder (\S+))?$/.exec(line);
+          return match
+            && legalStartMove.test(match[1])
+            && (!match[2] || uciMove.test(match[2]));
+        });
+        if (!hasLegalBestmove) {
           const recentInfo = lines.filter((line) => /^info depth\b/.test(line)).slice(-5);
           const observed = bestmoves.length > 0 ? bestmoves.join(' | ') : '(none)';
           throw new Error(`${message} Observed bestmove: ${observed}. Recent search info: ${recentInfo.join(' | ') || '(none)'}`);
