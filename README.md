@@ -83,6 +83,16 @@ If you add something to Rodent IV, keep the following in mind:
 9. Preserve the quirks and features that make Rodent what it is.
 10. Enjoy—Rodent is meant to be fun.
 
+## WebAssembly release artifact
+
+Versioned releases also attach `RodentIV-WebAssembly.zip`, built by the
+tag-triggered `.github/workflows/release.yml` workflow using the fork-owned
+Emscripten recipe. The archive contains the single-threaded Rodent loader,
+Worker scripts, Wasm module, preloaded book/personality data, GPL license, and
+build manifest. The tagged repository source is the corresponding source for
+that artifact. The manual feasibility workflow remains separate and does not
+publish releases.
+
 ## License
 
 Rodent IV is distributed under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE).

@@ -21,6 +21,9 @@ If not, see <http://www.gnu.org/licenses/>.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(__EMSCRIPTEN__)
+    #include <emscripten.h>
+#endif
 
 #ifdef USE_THREADS
     #include <chrono>
@@ -37,6 +40,12 @@ If not, see <http://www.gnu.org/licenses/>.
 void ReadLine(char *str, int n) {
 
     char *ptr;
+
+#if defined(__EMSCRIPTEN__)
+    // Worker commands arrive asynchronously; an empty queue is not stdin EOF.
+    while (!InputAvailable())
+        emscripten_sleep(0);
+#endif
 
     if (fgets(str, n, stdin) == NULL)
         exit(0);

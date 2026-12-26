@@ -106,10 +106,86 @@ jobs:
           path: ${{ runner.temp }}/RodentIV-Linux-x64.tar.gz
           if-no-files-found: error
 
+  wasm-build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      RODENT_SPIKE_BUILD_DIR: ${{ runner.temp }}/rodent-wasm-release
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate version tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag must match vX.Y.Z with decimal components: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+
+      - name: Provision pinned Emscripten SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          emsdk_dir="$RUNNER_TEMP/emsdk"
+          git init "$emsdk_dir"
+          git -C "$emsdk_dir" remote add origin https://github.com/emscripten-core/emsdk.git
+          git -C "$emsdk_dir" fetch --depth=1 origin 62a853cd3b3134398ce85cde8bb5cbb2ef0194cb
+          git -C "$emsdk_dir" checkout --detach FETCH_HEAD
+          "$emsdk_dir/emsdk" install 4.0.10
+          "$emsdk_dir/emsdk" activate 4.0.10
+          echo "EMSDK=$emsdk_dir" >> "$GITHUB_ENV"
+          echo "$emsdk_dir" >> "$GITHUB_PATH"
+          echo "$emsdk_dir/upstream/emscripten" >> "$GITHUB_PATH"
+
+      - name: Build WebAssembly engine with the fork-owned recipe
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$EMSDK/emsdk_env.sh"
+          bash tools/rodent-wasm-spike/build.sh
+
+      - name: Package WebAssembly release
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_dir="$RUNNER_TEMP/rodentIV-wasm"
+          mkdir -p "$package_dir/engine"
+          install -Dm0644 "$RODENT_SPIKE_BUILD_DIR/rodent.js" "$package_dir/rodent.js"
+          install -Dm0644 "$RODENT_SPIKE_BUILD_DIR/rodent.wasm" "$package_dir/rodent.wasm"
+          install -Dm0644 "$RODENT_SPIKE_BUILD_DIR/rodent.data" "$package_dir/rodent.data"
+          install -Dm0644 "$RODENT_SPIKE_BUILD_DIR/harness/worker-bootstrap.js" "$package_dir/engine/worker-bootstrap.js"
+          install -Dm0644 "$RODENT_SPIKE_BUILD_DIR/harness/engine-worker.js" "$package_dir/engine/engine-worker.js"
+          install -Dm0644 LICENSE "$package_dir/LICENSE"
+          install -Dm0644 "$RODENT_SPIKE_BUILD_DIR/evidence/build-manifest.txt" "$package_dir/build-manifest.txt"
+
+          (cd "$package_dir" && zip -qr "$GITHUB_WORKSPACE/RodentIV-WebAssembly.zip" .)
+          for asset in \
+            rodent.js \
+            rodent.wasm \
+            rodent.data \
+            engine/worker-bootstrap.js \
+            engine/engine-worker.js \
+            LICENSE \
+            build-manifest.txt; do
+            unzip -Z1 "$GITHUB_WORKSPACE/RodentIV-WebAssembly.zip" | grep -Fxq "$asset"
+          done
+
+      - name: Upload WebAssembly release asset
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-release-assets
+          path: RodentIV-WebAssembly.zip
+          if-no-files-found: error
+
   publish:
     needs:
       - windows-build
       - linux-build
+      - wasm-build
     runs-on: ubuntu-24.04
     permissions:
       contents: write
