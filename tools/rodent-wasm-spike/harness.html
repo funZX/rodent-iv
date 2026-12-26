@@ -68,6 +68,76 @@
         worker.postMessage({ type: 'run', commands });
         recordWorkerStage(name, { stage: 'run-message-posted' });
       });
+      const runRepeatedClockSearch = (name, searchCount) => new Promise((resolve, reject) => {
+        recordWorkerStage(name, { stage: 'creating-worker' });
+        const worker = new Worker('./worker-bootstrap.js');
+        recordWorkerStage(name, { stage: 'worker-created' });
+        const lines = [];
+        const position = 'position startpos moves e2e4 e7e5 g1f3 b8c6 f1c4 g8f6';
+        const go = 'go wtime 300000 btime 300000 winc 0 binc 0 movetime 1000';
+        let remaining = searchCount;
+        const timer = setTimeout(() => {
+          worker.terminate();
+          reject(new Error(`${name} Worker timed out.`));
+        }, 40000);
+        worker.onerror = (event) => {
+          event.preventDefault();
+          const detail = event.error?.stack || event.message || `${event.filename}:${event.lineno}:${event.colno}`;
+          recordWorkerStage(name, { stage: 'worker-error', detail });
+          clearTimeout(timer);
+          worker.terminate();
+          reject(new Error(`${name} Worker error: ${detail}`));
+        };
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'stage') recordWorkerStage(name, data);
+          if (data.type === 'uci') {
+            lines.push(data.line);
+            if (/^bestmove /.test(data.line)) {
+              remaining -= 1;
+              if (remaining === 0) {
+                worker.postMessage({ type: 'command', line: 'quit' });
+              } else {
+                worker.postMessage({ type: 'command', line: position });
+                worker.postMessage({ type: 'command', line: go });
+              }
+            }
+          }
+          if (data.type === 'stderr') report(`${name} stderr: ${data.line}`);
+          if (data.type === 'error') {
+            recordWorkerStage(name, { stage: 'worker-error', detail: data.message });
+            clearTimeout(timer);
+            worker.terminate();
+            reject(new Error(`${name}: ${data.message}`));
+            return;
+          }
+          if (data.type === 'finished') {
+            recordWorkerStage(name, { stage: 'worker-finished' });
+            clearTimeout(timer);
+            worker.terminate();
+            resolve(lines);
+          }
+        };
+        worker.postMessage({
+          type: 'run',
+          commands: [
+            'uci',
+            'setoption name Hash value 64',
+            'setoption name Threads value 1',
+            'setoption name Personality value Dynamic',
+            'setoption name Ponder value false',
+            'setoption name UseBook value false',
+            'isready',
+            'setoption name UCI_Chess960 value false',
+            'setoption name UCI_Elo value 2000',
+            'setoption name UCI_LimitStrength value true',
+            'ucinewgame',
+            'isready',
+            position,
+            go,
+          ],
+        });
+        recordWorkerStage(name, { stage: 'run-message-posted' });
+      });
       const assert = (condition, message) => {
         if (!condition) throw new Error(message);
       };
@@ -194,6 +264,22 @@
         requireLine(stopLines, /^readyok$/, 'Stop Worker did not complete isready/readyok.');
         requireStartPositionBestmove(stopLines, 'Rodent did not emit a legal bestmove after UCI stop.');
         report('PASS Worker message bridge delivered stop during active search; Rodent emitted bestmove.');
+
+        const clockSearches = 6;
+        const clockLines = await runRepeatedClockSearch('Rodent repeated clock search', clockSearches);
+        requireLine(clockLines, /^uciok$/, 'Repeated-search Worker did not complete uci/uciok.');
+        requireLine(clockLines, /^readyok$/, 'Repeated-search Worker did not complete isready/readyok.');
+        const clockBestmoves = clockLines.filter((line) => /^bestmove\b/.test(line));
+        assert(
+          clockBestmoves.length === clockSearches,
+          `Expected ${clockSearches} bestmoves, observed ${clockBestmoves.length}: ${clockBestmoves.join(' | ') || '(none)'}`
+        );
+        const clockMove = /^bestmove [a-h][1-8][a-h][1-8][qrbn]?(?: ponder [a-h][1-8][a-h][1-8][qrbn]?)?$/;
+        assert(
+          clockBestmoves.every((line) => clockMove.test(line)),
+          `Unexpected clock-search bestmove format: ${clockBestmoves.join(' | ')}`
+        );
+        report('PASS repeated clock-managed searches survived deep Asyncify yields and returned legal bestmoves.');
         document.documentElement.dataset.status = 'passed';
       }
       runChecks().catch(fail);

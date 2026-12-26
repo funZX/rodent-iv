@@ -41,6 +41,10 @@ must be checked in alongside `package.json`.
 - Workflow actions are pinned to immutable commit SHAs.
 - Compile with `-DNO_THREADS`. Emscripten pthreads are off by default; do not
   add `-pthread` or `-sPTHREADS=0`.
+- Compile with `-sSTACK_SIZE=1048576` and `-sASYNCIFY_STACK_SIZE=1048576`.
+  Rodent’s recursive search uses large per-ply stack frames and cooperative
+  Asyncify yields save the whole live stack; Emscripten’s 64 KiB stack and
+  4 KiB Asyncify defaults overflow into the heap during clock-managed searches.
 - The Worker startup config sets `Ponder` to false; native Rodent defaults are
   unchanged.
 - Rodent may still include a `ponder` prediction in `bestmove`; this does not
@@ -109,6 +113,8 @@ The Worker harness exercises the engine's actual UCI loop:
 4. The harness posts `stop` to an active infinite search after observing
    `info depth 2`. The Emscripten-only yield lets the Worker process that
    message and the engine must return `bestmove`.
+5. Repeated clock-managed searches with the book disabled must survive deep
+   Asyncify yields and return a legal `bestmove` for every search.
 
 A successful manually dispatched workflow run is still required before
 consumer integration. Local syntax/static validation is not a substitute.

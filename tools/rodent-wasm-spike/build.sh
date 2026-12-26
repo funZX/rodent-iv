@@ -59,6 +59,10 @@ for personality, filename in mappings:
 print(f"Verified {len(mappings)} personality mappings.")
 PY
 
+# Rodent's recursive search uses large per-ply stack frames, and Asyncify must
+# save the whole live stack at every cooperative sleep. Emscripten's 64 KiB
+# stack and 4 KiB Asyncify buffer overflow into the heap during real searches,
+# so size both for the engine's worst-case search depth.
 em++ "$repo_root"/sources/src/*.cpp \
   -std=c++14 \
   -O3 \
@@ -68,6 +72,8 @@ em++ "$repo_root"/sources/src/*.cpp \
   -DBOOKSPATH=/books/ \
   -DPERSONALITIESPATH=/personalities/ \
   -sASYNCIFY=1 \
+  -sASYNCIFY_STACK_SIZE=1048576 \
+  -sSTACK_SIZE=1048576 \
   -sINVOKE_RUN=0 \
   -sEXIT_RUNTIME=0 \
   -sEXPORTED_FUNCTIONS=['_rodent_run'] \
