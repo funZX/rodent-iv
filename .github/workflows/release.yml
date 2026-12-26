@@ -110,8 +110,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    env:
-      RODENT_SPIKE_BUILD_DIR: ${{ runner.temp }}/rodent-wasm-release
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,6 +141,8 @@ jobs:
 
       - name: Build WebAssembly engine with the fork-owned recipe
         shell: bash
+        env:
+          RODENT_SPIKE_BUILD_DIR: ${{ runner.temp }}/rodent-wasm-release
         run: |
           set -euo pipefail
           source "$EMSDK/emsdk_env.sh"
@@ -150,6 +150,8 @@ jobs:
 
       - name: Package WebAssembly release
         shell: bash
+        env:
+          RODENT_SPIKE_BUILD_DIR: ${{ runner.temp }}/rodent-wasm-release
         run: |
           set -euo pipefail
           package_dir="$RUNNER_TEMP/rodentIV-wasm"
