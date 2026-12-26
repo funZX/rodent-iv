@@ -21,6 +21,13 @@ If not, see <http://www.gnu.org/licenses/>.
 #include <string>
 #include <stdarg.h>
 
+#if defined(__EMSCRIPTEN__)
+    #include <emscripten.h>
+    EM_JS(int, RodentInputAvailable, (), {
+        return Module['uciInputAvailable']() ? 1 : 0;
+    });
+#endif
+
 #if defined(_WIN32) || defined(_WIN64)
     #include <windows.h>
     #include <wchar.h>
@@ -41,7 +48,9 @@ int Percent(int val, int perc) {
 
 bool InputAvailable() {
 
-#if defined(_WIN32) || defined(_WIN64)
+#if defined(__EMSCRIPTEN__)
+    return RodentInputAvailable() != 0;
+#elif defined(_WIN32) || defined(_WIN64)
     static bool init = false, pipe;
     static HANDLE inh;
     DWORD dw;

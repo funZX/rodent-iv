@@ -22,6 +22,10 @@ If not, see <http://www.gnu.org/licenses/>.
 #include <cstring>
 #include <cmath>
 
+#if defined(__EMSCRIPTEN__)
+    #include <emscripten.h>
+#endif
+
 // bench 16 31281168 nodes searched in 28031, speed 1115909 nps (Score: 2.590)
 
 const int cEngine::mscSnpDepth = 7;       // max depth at which static null move pruning is applied
@@ -1331,11 +1335,20 @@ void cEngine::Slowdown() {
 
 #ifndef USE_THREADS
 	if (!Par.useWeakening) {
-		if (TimeTestIntervalReached() )
+		if (TimeTestIntervalReached()) {
+#if defined(__EMSCRIPTEN__)
+            // Yield so Worker message events can enqueue UCI stop during search.
+            emscripten_sleep(0);
+#endif
 			CheckTimeout();
+        }
 	} else {
 		// each npsLimit will waste 10ms.
 		// So I think it's ok to check EVERYTIME when here:
+#if defined(__EMSCRIPTEN__)
+        if (TimeTestIntervalReached())
+            emscripten_sleep(0);
+#endif
 		CheckTimeout();
 	}
 #endif
