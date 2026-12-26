@@ -134,8 +134,10 @@
           'position startpos',
           'go infinite',
         ], (message, worker) => {
+          if (message.type === 'uci') report(`Stop test UCI: ${message.line}`);
           if (!stopSent && message.type === 'uci' && /^info depth 2\b/.test(message.line)) {
             stopSent = true;
+            report(`Sending UCI stop after: ${message.line}`);
             worker.postMessage({ type: 'command', line: 'stop' });
           }
         });
