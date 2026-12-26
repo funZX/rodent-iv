@@ -75,7 +75,13 @@
         assert(lines.some((line) => expression.test(line)), message);
       };
       const requireStartPositionBestmove = (lines, message) => {
-        requireLine(lines, /^bestmove (?:a2a[34]|b2b[34]|c2c[34]|d2d[34]|e2e[34]|f2f[34]|g2g[34]|h2h[34]|b1[ac]3|g1[fh]3)$/, message);
+        const legalStartMove = /^bestmove (?:a2a[34]|b2b[34]|c2c[34]|d2d[34]|e2e[34]|f2f[34]|g2g[34]|h2h[34]|b1[ac]3|g1[fh]3)$/;
+        const bestmoves = lines.filter((line) => /^bestmove\b/.test(line));
+        if (!bestmoves.some((line) => legalStartMove.test(line))) {
+          const recentInfo = lines.filter((line) => /^info depth\b/.test(line)).slice(-5);
+          const observed = bestmoves.length > 0 ? bestmoves.join(' | ') : '(none)';
+          throw new Error(`${message} Observed bestmove: ${observed}. Recent search info: ${recentInfo.join(' | ') || '(none)'}`);
+        }
       };
       async function runChecks() {
         const engineSetup = [
