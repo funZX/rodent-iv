@@ -28,7 +28,7 @@
       recordWorkerStage('Page', { stage: 'page-script-loaded' });
       const waitForWorker = (name, commands, onMessage = () => {}) => new Promise((resolve, reject) => {
         recordWorkerStage(name, { stage: 'creating-worker' });
-        const worker = new Worker('./engine-worker.js');
+        const worker = new Worker('./worker-bootstrap.js');
         recordWorkerStage(name, { stage: 'worker-created' });
         const lines = [];
         const timer = setTimeout(() => {

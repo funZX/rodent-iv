@@ -17,7 +17,7 @@ if [[ -z "$chrome_bin" || ! -x "$chrome_bin" ]]; then
   printf '%s\n' 'Set CHROME_BIN to an executable headless Chrome binary (the CI workflow provisions it).' >&2
   exit 1
 fi
-for asset in rodent.js rodent.wasm rodent.data harness/index.html harness/engine-worker.js; do
+for asset in rodent.js rodent.wasm rodent.data harness/index.html harness/engine-worker.js harness/worker-bootstrap.js; do
   if [[ ! -s "$build_dir/$asset" ]]; then
     printf 'Missing build output: %s\n' "$build_dir/$asset" >&2
     exit 1

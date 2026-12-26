@@ -76,6 +76,7 @@ em++ "$repo_root"/sources/src/*.cpp \
 
 mkdir -p "$build_dir/harness"
 install -m 0644 "$script_dir/engine-worker.js" "$build_dir/harness/engine-worker.js"
+install -m 0644 "$script_dir/worker-bootstrap.js" "$build_dir/harness/worker-bootstrap.js"
 install -m 0644 "$script_dir/harness.html" "$build_dir/harness/index.html"
 cp "$repo_root/LICENSE" "$evidence_dir/LICENSE"
 {

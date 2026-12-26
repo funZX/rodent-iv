@@ -57,7 +57,9 @@ CHROME_BIN=/path/from/setup-chrome bash tools/rodent-wasm-spike/test.sh
 Outputs and concise run evidence are written under
 `.tmp/rodent-wasm-spike-build/`. The build manifest records both the source
 baseline and actual checkout SHA, Emscripten version, threading settings, and
-artifact checksums. Worker startup stages are captured in
+artifact checksums. A minimal Worker bootstrap records its start and the
+engine-worker import result before handing off to the UCI bridge. Worker startup
+stages are captured in
 `evidence/worker-startup.log` through a loopback-only telemetry endpoint capped
 at 64 KiB with short request reads. The headless Chrome process group has a
 120-second timeout by default (`RODENT_SPIKE_BROWSER_TIMEOUT` can override it).
