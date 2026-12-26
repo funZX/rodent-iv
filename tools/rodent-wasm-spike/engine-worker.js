@@ -59,6 +59,14 @@ function reportStage(stage, details = {}) {
   self.postMessage({ type: 'stage', stage, ...details });
 }
 
+function describeError(error) {
+  if (error === null || typeof error !== 'object') return String(error);
+  return ['name', 'message', 'code', 'errno', 'path']
+    .map((key) => error[key] === undefined ? null : `${key}=${error[key]}`)
+    .filter(Boolean)
+    .join(' ') || String(error);
+}
+
 reportStage('worker-script-loaded');
 let firstMessageReceived = false;
 
@@ -75,26 +83,41 @@ function startEngine(commands) {
   self.Module = {
     locateFile: (path) => new URL(path, engineScriptUrl).href,
     uciInputAvailable: hasPendingInput,
+    stdin: readInputCharacter,
+    stdout: emitOutputCharacter,
+    stderr: emitOutputCharacter,
     printErr: (text) => self.postMessage({ type: 'stderr', line: String(text) }),
-    onAbort: (reason) => self.postMessage({ type: 'error', message: `Emscripten aborted: ${reason}` }),
-    preRun: [() => {
-      const requiredFiles = [
-        '/books/guide.bin',
-        '/books/guide/active.bin',
-        '/books/rodent.bin',
-        '/personalities/basic.ini',
-        '/personalities/default.txt',
-        ...getMappedPersonalityFiles().map((filename) => `/personalities/${filename}`),
-      ];
-      const files = requiredFiles.map((path) => {
-        const stat = FS.stat(path);
-        if (stat.size <= 0) throw new Error(`Missing or empty Rodent asset: ${path}`);
-        return { path, size: stat.size };
-      });
-      FS.init(readInputCharacter, emitOutputCharacter, emitOutputCharacter);
-      self.postMessage({ type: 'data-ready', files });
-      reportStage('pre-run-assets-ready', { assetCount: files.length });
-    }],
+    onAbort: (reason) => self.postMessage({ type: 'error', message: `Emscripten aborted: ${describeError(reason)}` }),
+    onRuntimeInitialized: () => {
+      try {
+        const requiredFiles = [
+          '/books/guide.bin',
+          '/books/guide/active.bin',
+          '/books/rodent.bin',
+          '/personalities/basic.ini',
+          '/personalities/default.txt',
+          ...getMappedPersonalityFiles().map((filename) => `/personalities/${filename}`),
+        ];
+        const files = requiredFiles.map((path) => {
+          let stat;
+          try {
+            stat = FS.stat(path);
+          } catch (error) {
+            throw new Error(`Could not stat preloaded Rodent asset ${path}: ${describeError(error)}`);
+          }
+          if (stat.size <= 0) throw new Error(`Missing or empty Rodent asset: ${path}`);
+          return { path, size: stat.size };
+        });
+        self.postMessage({ type: 'data-ready', files });
+        reportStage('runtime-assets-ready', { assetCount: files.length });
+      } catch (error) {
+        self.postMessage({
+          type: 'error',
+          message: `Preloaded MEMFS asset validation failed: ${describeError(error)}`,
+        });
+        throw error;
+      }
+    },
     postRun: [() => self.postMessage({ type: 'finished' })],
   };
   reportStage('importing-engine', { url: engineScriptUrl });

@@ -47,10 +47,12 @@ must be checked in alongside `package.json`.
 The test selects the fork's `Dynamic` personality, `personalities/dynamic.txt`,
 which uses `guide/active.bin` and `rodent.bin`. The build preflight parses all
 `.txt` mappings in `personalities/basic.ini` and verifies every mapped file;
-the Worker repeats those checks against preloaded MEMFS. Both validators
-require canonical `Alias=filename.txt` syntax because Rodent consumes these
-aliases literally. Emscripten preloads the entire `personalities/` directory,
-so every mapped personality remains available to consumers, not just `Dynamic`.
+the Worker sets `Module.stdin/stdout/stderr` before runtime startup and repeats
+those checks in `onRuntimeInitialized`, after preloaded MEMFS is ready. Both
+validators require canonical `Alias=filename.txt` syntax because Rodent
+consumes these aliases literally. Emscripten preloads the entire
+`personalities/` directory, so every mapped personality remains available to
+consumers, not just `Dynamic`.
 
 ## CI-only commands
 
