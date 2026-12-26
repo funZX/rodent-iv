@@ -4,7 +4,9 @@ This fork-owned spike is isolated from consumer repositories and release
 workflows. It builds this checked-out Rodent source tree and runs a single-
 threaded engine in a browser Worker. Toolchain provisioning is CI-only: manually
 dispatch `.github/workflows/rodent-wasm-spike.yml`; the scripts do not install
-Emscripten, Rust, Node packages, or browser tooling locally.
+Emscripten, Rust, Node packages, or browser tooling locally. CI installs the
+locked Puppeteer Core browser-test dependency with `npm ci`; the package lock
+must be checked in alongside `package.json`.
 
 ## Source and redistribution provenance
 
@@ -27,7 +29,13 @@ Emscripten, Rust, Node packages, or browser tooling locally.
   `62a853cd3b3134398ce85cde8bb5cbb2ef0194cb`.
 - `browser-actions/setup-chrome` commit
   `c785b87e244131f27c9f19c1a33e2ead956ab7ce`; Chrome for Testing
-  `131.0.6778.204`.
+  `131.0.6778.264`, matched to exact `puppeteer-core@24.0.0`.
+- Browser tests use Node.js 18 or newer and launch the installed browser through
+  `CHROME_BIN`; Puppeteer does not download or manage Chrome.
+- Before the browser test, CI runs
+  `npm ci --prefix tools/rodent-wasm-spike --ignore-scripts --no-audit --no-fund`
+  against the checked-in lockfile. No local dependency installation is needed
+  for build-only validation.
 - Workflow actions are pinned to immutable commit SHAs.
 - Compile with `-DNO_THREADS`. Emscripten pthreads are off by default; do not
   add `-pthread` or `-sPTHREADS=0`.
@@ -51,7 +59,7 @@ After the workflow provisions the pinned SDK:
 ```sh
 source "$EMSDK/emsdk_env.sh"
 bash tools/rodent-wasm-spike/build.sh
-CHROME_BIN=/path/from/setup-chrome bash tools/rodent-wasm-spike/test.sh
+CHROME_BIN=/path/to/chrome bash tools/rodent-wasm-spike/test.sh
 ```
 
 Outputs and concise run evidence are written under
@@ -63,6 +71,13 @@ stages are captured in
 `evidence/worker-startup.log` through a loopback-only telemetry endpoint capped
 at 64 KiB with short request reads. The headless Chrome process group has a
 120-second timeout by default (`RODENT_SPIKE_BROWSER_TIMEOUT` can override it).
+The Puppeteer runner applies shorter real-time launch, navigation, and explicit
+`data-status` wait deadlines; it waits for `passed` or `failed`, not a fixed
+virtual-time budget. On failure or timeout it reports and saves the current
+DOM. Page console and uncaught page errors are supplemental diagnostics; Worker
+errors are caught by the harness and surfaced as terminal DOM failure status.
+If the outer process-group timeout is reached, DOM capture is best-effort because
+Chrome is terminated along with the Node runner.
 
 ## Browser checks and hard gate
 

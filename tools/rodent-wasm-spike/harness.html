@@ -36,10 +36,12 @@
           reject(new Error(`${name} Worker timed out.`));
         }, 20000);
         worker.onerror = (event) => {
-          recordWorkerStage(name, { stage: 'worker-error', detail: event.message });
+          event.preventDefault();
+          const detail = event.error?.stack || event.message || `${event.filename}:${event.lineno}:${event.colno}`;
+          recordWorkerStage(name, { stage: 'worker-error', detail });
           clearTimeout(timer);
           worker.terminate();
-          reject(new Error(`${name} Worker error: ${event.message}`));
+          reject(new Error(`${name} Worker error: ${detail}`));
         };
         worker.onmessage = ({ data }) => {
           if (data.type === 'stage') recordWorkerStage(name, data);
