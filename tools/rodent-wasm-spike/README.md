@@ -1,0 +1,76 @@
+# Rodent IV WebAssembly feasibility spike
+
+This fork-owned spike is isolated from consumer repositories and release
+workflows. It builds this checked-out Rodent source tree and runs a single-
+threaded engine in a browser Worker. Toolchain provisioning is CI-only: manually
+dispatch `.github/workflows/rodent-wasm-spike.yml`; the scripts do not install
+Emscripten, Rust, Node packages, or browser tooling locally.
+
+## Source and redistribution provenance
+
+- Fork: <https://github.com/funZX/rodent-iv>
+- Source baseline before this adaptation:
+  `d8f43ae76c9103f41e3d2d76186e781ab9d911c4`.
+- Actual adapted integration SHA: the workflow records the checked-out
+  `git rev-parse HEAD` in its evidence. The baseline above is not that SHA.
+- License: GPL-3.0-or-later; preserve the fork's `LICENSE` and source notices.
+  The build evidence includes a copy of that license. This spike does not
+  publish a compiled engine artifact; a later distribution must make the
+  corresponding modified source available.
+- The source adaptation is dated 2026-12-26 and limited to Emscripten's
+  Worker-backed UCI input poll and cooperative search yield. Native code paths
+  remain unchanged behind `__EMSCRIPTEN__`.
+
+## Reproducible CI inputs
+
+- Emscripten SDK 4.0.10 from emsdk commit
+  `62a853cd3b3134398ce85cde8bb5cbb2ef0194cb`.
+- `browser-actions/setup-chrome` commit
+  `c785b87e244131f27c9f19c1a33e2ead956ab7ce`; Chrome for Testing
+  `131.0.6778.204`.
+- Workflow actions are pinned to immutable commit SHAs.
+- Compile with `-DNO_THREADS`. Emscripten pthreads are off by default; do not
+  add `-pthread` or `-sPTHREADS=0`.
+- This C++-only spike does not install or provision Rust or
+  `wasm32-unknown-unknown`.
+
+The test selects the fork's `Dynamic` personality, `personalities/dynamic.txt`,
+which uses `guide/active.bin` and `rodent.bin`. The build preflight parses all
+`.txt` mappings in `personalities/basic.ini` and verifies every mapped file;
+the Worker repeats those checks against preloaded MEMFS. Both validators
+require canonical `Alias=filename.txt` syntax because Rodent consumes these
+aliases literally. Emscripten preloads the entire `personalities/` directory,
+so every mapped personality remains available to consumers, not just `Dynamic`.
+
+## CI-only commands
+
+After the workflow provisions the pinned SDK:
+
+```sh
+source "$EMSDK/emsdk_env.sh"
+bash tools/rodent-wasm-spike/build.sh
+CHROME_BIN=/path/from/setup-chrome bash tools/rodent-wasm-spike/test.sh
+```
+
+Outputs and concise run evidence are written under
+`.tmp/rodent-wasm-spike-build/`. The build manifest records both the source
+baseline and actual checkout SHA, Emscripten version, threading settings, and
+artifact checksums.
+
+## Browser checks and hard gate
+
+The Worker harness exercises the engine's actual UCI loop:
+
+1. `uci` / `uciok` and `isready` / `readyok`.
+2. Preloaded book and personality files are stat-checked in MEMFS; the engine
+   selects `Dynamic` (`dynamic.txt`) and probes `guide/active.bin`.
+3. A book-disabled depth-3 real search must report iterations and return a
+   valid start-position `bestmove`.
+4. The harness posts `stop` to an active infinite search after observing
+   `info depth 2`. The Emscripten-only yield lets the Worker process that
+   message and the engine must return `bestmove`.
+
+A successful manually dispatched workflow run is still required before
+consumer integration. Local syntax/static validation is not a substitute.
+Pushing the fork changes or dispatching the workflow requires separate user
+approval.
