@@ -20,6 +20,9 @@ If not, see <http://www.gnu.org/licenses/>.
 #include "book.h"
 #include <cstdlib>
 #include <string>
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#endif
 
 cGlobals Glob;
 
@@ -97,7 +100,7 @@ void PrintVersion() {
     printfUciOut("%s\n",OutStr.c_str());
 }
 
-int main() {
+static void InitializeRodent() {
 
 	SetRodentHomeDir();
 	Glob.threadOverride = 0;
@@ -148,9 +151,23 @@ if (Glob.isNoisy) {
     Par.DefaultWeights();
 
     CheckGUI();
+}
 
+#ifdef __EMSCRIPTEN__
+int main() {
+    return 0;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void rodent_run() {
+    InitializeRodent();
     UciLoop();
 }
+#else
+int main() {
+    InitializeRodent();
+    UciLoop();
+}
+#endif
 
 void cGlobals::Init() {
 

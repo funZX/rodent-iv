@@ -55,6 +55,58 @@ function getMappedPersonalityFiles() {
   return [...files].sort();
 }
 
+function reportStage(stage, details = {}) {
+  self.postMessage({ type: 'stage', stage, ...details });
+}
+
+function describeError(error) {
+  if (error === null || typeof error !== 'object') return String(error);
+  return ['name', 'message', 'code', 'errno', 'path', 'stack']
+    .map((key) => error[key] === undefined ? null : `${key}=${error[key]}`)
+    .filter(Boolean)
+    .join(' ') || String(error);
+}
+
+function reportRodentRunFailure(error) {
+  if (error?.name === 'ExitStatus' && error.status === 0) {
+    reportStage('engine-exited-cleanly');
+    self.postMessage({ type: 'finished' });
+    return;
+  }
+  self.postMessage({
+    type: 'error',
+    message: `Rodent UCI loop failed: ${describeError(error)}`,
+  });
+}
+
+function startRodentRun() {
+  let runPromise;
+  reportStage('rodent-ccall-starting');
+  try {
+    runPromise = Module.ccall('rodent_run', null, [], [], { async: true });
+  } catch (error) {
+    reportStage('rodent-ccall-threw', { detail: describeError(error) });
+    reportRodentRunFailure(error);
+    return;
+  }
+
+  reportStage('rodent-ccall-returned', {
+    thenable: Boolean(runPromise && typeof runPromise.then === 'function'),
+  });
+  Promise.resolve(runPromise)
+    .then(() => {
+      reportStage('rodent-ccall-resolved');
+      self.postMessage({ type: 'finished' });
+    })
+    .catch((error) => {
+      reportStage('rodent-ccall-rejected', { detail: describeError(error) });
+      reportRodentRunFailure(error);
+    });
+}
+
+reportStage('worker-script-loaded');
+let firstMessageReceived = false;
+
 function startEngine(commands) {
   if (started) throw new Error('Rodent Worker can only be started once.');
   if (!Array.isArray(commands) || commands.some((line) => typeof line !== 'string')) {
@@ -63,35 +115,59 @@ function startEngine(commands) {
   started = true;
   commands.forEach(enqueueCommand);
   engineScriptUrl = new URL('../rodent.js', self.location.href).href;
+  reportStage('run-received', { commandCount: commands.length });
 
   self.Module = {
     locateFile: (path) => new URL(path, engineScriptUrl).href,
     uciInputAvailable: hasPendingInput,
+    stdin: readInputCharacter,
+    stdout: emitOutputCharacter,
+    stderr: emitOutputCharacter,
     printErr: (text) => self.postMessage({ type: 'stderr', line: String(text) }),
-    onAbort: (reason) => self.postMessage({ type: 'error', message: `Emscripten aborted: ${reason}` }),
-    preRun: [() => {
-      const requiredFiles = [
-        '/books/guide.bin',
-        '/books/guide/active.bin',
-        '/books/rodent.bin',
-        '/personalities/basic.ini',
-        '/personalities/default.txt',
-        ...getMappedPersonalityFiles().map((filename) => `/personalities/${filename}`),
-      ];
-      const files = requiredFiles.map((path) => {
-        const stat = FS.stat(path);
-        if (stat.size <= 0) throw new Error(`Missing or empty Rodent asset: ${path}`);
-        return { path, size: stat.size };
-      });
-      FS.init(readInputCharacter, emitOutputCharacter, emitOutputCharacter);
-      self.postMessage({ type: 'data-ready', files });
-    }],
-    postRun: [() => self.postMessage({ type: 'finished' })],
+    onAbort: (reason) => self.postMessage({ type: 'error', message: `Emscripten aborted: ${describeError(reason)}` }),
+    onRuntimeInitialized: () => {
+      try {
+        const requiredFiles = [
+          '/books/guide.bin',
+          '/books/guide/active.bin',
+          '/books/rodent.bin',
+          '/personalities/basic.ini',
+          '/personalities/default.txt',
+          ...getMappedPersonalityFiles().map((filename) => `/personalities/${filename}`),
+        ];
+        const files = requiredFiles.map((path) => {
+          let stat;
+          try {
+            stat = FS.stat(path);
+          } catch (error) {
+            throw new Error(`Could not stat preloaded Rodent asset ${path}: ${describeError(error)}`);
+          }
+          if (stat.size <= 0) throw new Error(`Missing or empty Rodent asset: ${path}`);
+          return { path, size: stat.size };
+        });
+        self.postMessage({ type: 'data-ready', files });
+        reportStage('runtime-assets-ready', { assetCount: files.length });
+      } catch (error) {
+        self.postMessage({
+          type: 'error',
+          message: `Preloaded MEMFS asset validation failed: ${describeError(error)}`,
+        });
+        throw error;
+      }
+      startRodentRun();
+    },
   };
+  reportStage('importing-engine', { url: engineScriptUrl });
   importScripts(engineScriptUrl);
+  reportStage('engine-import-returned');
 }
 
-self.onmessage = ({ data }) => {
+function handleWorkerMessage({ data }) {
+  reportStage(
+    firstMessageReceived ? 'worker-message-received' : 'first-message-received',
+    { requestType: data?.type },
+  );
+  firstMessageReceived = true;
   try {
     if (data?.type === 'run') {
       startEngine(data.commands);
@@ -103,4 +179,6 @@ self.onmessage = ({ data }) => {
   } catch (error) {
     self.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
-};
+}
+
+self.addEventListener('message', handleWorkerMessage);

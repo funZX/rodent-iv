@@ -51,7 +51,7 @@ jobs:
         id: chrome
         uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1.7.3
         with:
-          chrome-version: 131.0.6778.204
+          chrome-version: 131.0.6778.264
           install-dependencies: true
 
       - name: Build checked-out Rodent fork
@@ -60,6 +60,9 @@ jobs:
           set -euo pipefail
           source "$EMSDK/emsdk_env.sh"
           bash tools/rodent-wasm-spike/build.sh
+
+      - name: Install locked browser-test dependencies
+        run: npm ci --prefix tools/rodent-wasm-spike --ignore-scripts --no-audit --no-fund
 
       - name: Run browser Worker UCI checks
         shell: bash

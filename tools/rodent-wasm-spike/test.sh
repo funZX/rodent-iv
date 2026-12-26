@@ -10,20 +10,30 @@ port="${RODENT_SPIKE_PORT:-8765}"
 server_log="$evidence_dir/http-server.log"
 browser_log="$evidence_dir/browser-stderr.log"
 dom_output="$evidence_dir/worker-test-dom.html"
+summary_output="$evidence_dir/worker-test-summary.txt"
+startup_log="$evidence_dir/worker-startup.log"
+browser_timeout="${RODENT_SPIKE_BROWSER_TIMEOUT:-120s}"
 
 if [[ -z "$chrome_bin" || ! -x "$chrome_bin" ]]; then
   printf '%s\n' 'Set CHROME_BIN to an executable headless Chrome binary (the CI workflow provisions it).' >&2
   exit 1
 fi
-for asset in rodent.js rodent.wasm rodent.data harness/index.html harness/engine-worker.js; do
+for asset in rodent.js rodent.wasm rodent.data harness/index.html harness/engine-worker.js harness/worker-bootstrap.js; do
   if [[ ! -s "$build_dir/$asset" ]]; then
     printf 'Missing build output: %s\n' "$build_dir/$asset" >&2
     exit 1
   fi
 done
 mkdir -p "$evidence_dir"
+: > "$startup_log"
+: > "$dom_output"
+: > "$summary_output"
 
-python3 -m http.server "$port" --bind 127.0.0.1 --directory "$build_dir" >"$server_log" 2>&1 &
+python3 "$script_dir/serve.py" \
+  --port "$port" \
+  --directory "$build_dir" \
+  --startup-log "$startup_log" \
+  >"$server_log" 2>&1 &
 server_pid=$!
 cleanup() {
   kill "$server_pid" 2>/dev/null || true
@@ -49,31 +59,29 @@ else:
     raise SystemExit("Local harness server did not become ready.")
 PY
 
-"$chrome_bin" \
-  --headless=new \
-  --no-sandbox \
-  --disable-gpu \
-  --disable-dev-shm-usage \
-  --virtual-time-budget=90000 \
-  --dump-dom "http://127.0.0.1:$port/harness/index.html" \
-  >"$dom_output" 2>"$browser_log"
+if timeout --signal=TERM --kill-after=5s "$browser_timeout" \
+  env \
+    CHROME_BIN="$chrome_bin" \
+    RODENT_SPIKE_BROWSER_TIMEOUT="$browser_timeout" \
+    RODENT_SPIKE_URL="http://127.0.0.1:$port/harness/index.html" \
+    RODENT_SPIKE_DOM_OUTPUT="$dom_output" \
+    RODENT_SPIKE_SUMMARY_OUTPUT="$summary_output" \
+    node "$script_dir/run-browser-test.cjs" 2>&1 | tee "$browser_log"; then
+  browser_status=0
+else
+  browser_status=$?
+fi
 
-python3 - "$dom_output" "$evidence_dir/worker-test-summary.txt" <<'PY'
-import re
-import sys
-
-with open(sys.argv[1], encoding="utf-8") as dom_file:
-    dom = dom_file.read()
-status = re.search(r'<html\b[^>]*\bdata-status="([^"]+)"', dom)
-if status is None or status.group(1) != "passed":
-    text = re.sub(r"<[^>]+>", " ", dom)
-    text = re.sub(r"\s+", " ", text).strip()
-    raise SystemExit(f"Browser harness did not pass (status={status.group(1) if status else 'missing'}): {text}")
-
-results = re.search(r'<pre id="results">([\s\S]*?)</pre>', dom)
-summary = results.group(1) if results else "Harness passed but emitted no test evidence."
-summary = summary.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-with open(sys.argv[2], "w", encoding="utf-8") as summary_file:
-    summary_file.write(summary + "\n")
-print(summary)
-PY
+if (( browser_status != 0 )); then
+  printf 'Puppeteer browser test exited with status %s.\n' "$browser_status" >&2
+  if [[ -s "$dom_output" ]]; then
+    printf '%s\n' 'Last captured browser DOM:' >&2
+    cat "$dom_output" >&2
+  fi
+  if [[ -s "$startup_log" ]]; then
+    cat "$startup_log" >&2
+  else
+    printf '%s\n' 'No Worker startup telemetry was captured.' >&2
+  fi
+  exit "$browser_status"
+fi

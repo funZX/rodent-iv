@@ -4,7 +4,9 @@ This fork-owned spike is isolated from consumer repositories and release
 workflows. It builds this checked-out Rodent source tree and runs a single-
 threaded engine in a browser Worker. Toolchain provisioning is CI-only: manually
 dispatch `.github/workflows/rodent-wasm-spike.yml`; the scripts do not install
-Emscripten, Rust, Node packages, or browser tooling locally.
+Emscripten, Rust, Node packages, or browser tooling locally. CI installs the
+locked Puppeteer Core browser-test dependency with `npm ci`; the package lock
+must be checked in alongside `package.json`.
 
 ## Source and redistribution provenance
 
@@ -27,20 +29,44 @@ Emscripten, Rust, Node packages, or browser tooling locally.
   `62a853cd3b3134398ce85cde8bb5cbb2ef0194cb`.
 - `browser-actions/setup-chrome` commit
   `c785b87e244131f27c9f19c1a33e2ead956ab7ce`; Chrome for Testing
-  `131.0.6778.204`.
+  `131.0.6778.264`, matched to exact `puppeteer-core@24.0.0`.
+- Browser tests use Node.js 18 or newer and launch the installed browser through
+  `CHROME_BIN`; Puppeteer does not download or manage Chrome.
+- Before the browser test, CI runs
+  `npm ci --prefix tools/rodent-wasm-spike --ignore-scripts --no-audit --no-fund`
+  against the checked-in lockfile. No local dependency installation is needed
+  for build-only validation.
 - Workflow actions are pinned to immutable commit SHAs.
 - Compile with `-DNO_THREADS`. Emscripten pthreads are off by default; do not
   add `-pthread` or `-sPTHREADS=0`.
+- The Worker startup config sets `Ponder` to false; native Rodent defaults are
+  unchanged.
+- Rodent may still include a `ponder` prediction in `bestmove`; this does not
+  enable active pondering. The harness validates the optional move's UCI syntax.
 - This C++-only spike does not install or provision Rust or
   `wasm32-unknown-unknown`.
 
 The test selects the fork's `Dynamic` personality, `personalities/dynamic.txt`,
 which uses `guide/active.bin` and `rodent.bin`. The build preflight parses all
 `.txt` mappings in `personalities/basic.ini` and verifies every mapped file;
-the Worker repeats those checks against preloaded MEMFS. Both validators
-require canonical `Alias=filename.txt` syntax because Rodent consumes these
-aliases literally. Emscripten preloads the entire `personalities/` directory,
-so every mapped personality remains available to consumers, not just `Dynamic`.
+the Worker sets `Module.stdin/stdout/stderr` before runtime startup and repeats
+those checks in `onRuntimeInitialized`, after preloaded MEMFS is ready. Both
+validators require canonical `Alias=filename.txt` syntax because Rodent
+consumes these aliases literally. Emscripten preloads the entire
+`personalities/` directory, so every mapped personality remains available to
+consumers, not just `Dynamic`.
+
+The Worker starts the engine through the explicitly exported C entrypoint
+`rodent_run` after `onRuntimeInitialized` and MEMFS validation. That entrypoint
+performs Rodent initialization and enters the UCI loop; the Emscripten `main()`
+is intentionally a no-op, and startup uses `-sINVOKE_RUN=0`. The Worker awaits
+`Module.ccall('rodent_run', null, [], [], { async: true })` and reports
+`finished` only when that Promise resolves. `postRun` is not used as an engine
+completion signal. The build uses Asyncify mode 1
+(`-sASYNCIFY=1`), `-sEXIT_RUNTIME=0`,
+`-sEXPORTED_FUNCTIONS=['_rodent_run']`, and
+`-sEXPORTED_RUNTIME_METHODS=['ccall']`; the Worker message listener remains
+active while the Asyncify call is suspended so it can enqueue `stop`.
 
 ## CI-only commands
 
@@ -49,13 +75,25 @@ After the workflow provisions the pinned SDK:
 ```sh
 source "$EMSDK/emsdk_env.sh"
 bash tools/rodent-wasm-spike/build.sh
-CHROME_BIN=/path/from/setup-chrome bash tools/rodent-wasm-spike/test.sh
+CHROME_BIN=/path/to/chrome bash tools/rodent-wasm-spike/test.sh
 ```
 
 Outputs and concise run evidence are written under
 `.tmp/rodent-wasm-spike-build/`. The build manifest records both the source
 baseline and actual checkout SHA, Emscripten version, threading settings, and
-artifact checksums.
+artifact checksums. A minimal Worker bootstrap records its start and the
+engine-worker import result before handing off to the UCI bridge. Worker startup
+stages are captured in
+`evidence/worker-startup.log` through a loopback-only telemetry endpoint capped
+at 64 KiB with short request reads. The headless Chrome process group has a
+120-second timeout by default (`RODENT_SPIKE_BROWSER_TIMEOUT` can override it).
+The Puppeteer runner applies shorter real-time launch, navigation, and explicit
+`data-status` wait deadlines; it waits for `passed` or `failed`, not a fixed
+virtual-time budget. On failure or timeout it reports and saves the current
+DOM. Page console and uncaught page errors are supplemental diagnostics; Worker
+errors are caught by the harness and surfaced as terminal DOM failure status.
+If the outer process-group timeout is reached, DOM capture is best-effort because
+Chrome is terminated along with the Node runner.
 
 ## Browser checks and hard gate
 

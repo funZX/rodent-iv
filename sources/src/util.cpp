@@ -35,7 +35,7 @@ If not, see <http://www.gnu.org/licenses/>.
 #else
     #include <unistd.h>
     #include <sys/time.h>
-    #ifndef ANDROID
+    #if !defined(ANDROID) && !defined(__EMSCRIPTEN__)
         #include <wordexp.h>
     #endif
 #endif
@@ -341,6 +341,11 @@ void PrintOverrides() {
 }
 #ifndef ANDROID
 bool ChDirEnv(const char *env_name) {
+#if defined(__EMSCRIPTEN__)
+    // Browser Worker paths are explicit; shell-style environment expansion is unavailable.
+    (void)env_name;
+    return false;
+#else
     char *env_path;
     env_path = getenv(env_name);
     if (env_path == NULL) return false;
@@ -364,6 +369,7 @@ bool ChDirEnv(const char *env_name) {
     wordfree(&p);
 
     return result;
+#endif
 }
 #endif
 bool ChDir(const char *new_path) {
