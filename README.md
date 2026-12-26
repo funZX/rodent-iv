@@ -2,42 +2,9 @@
 
 Rodent IV is a UCI-compatible chess engine derived from Sungorus 1.4. The project includes the engine source, Polyglot opening books, and personality files that configure distinct playing styles.
 
-## Personality creator
+## Personalities
 
-If you ask what happened to creating new personalities – now this is done either with JavaScript-based personality editor, located in tools folder, or by manually editing text files. Personality editor can be used offline.
-
-> **Figure 3.** Rodent IV personality editor.
-
-## Registering personalities
-
-There is `basic.ini` file in personalities folder. If you create new personality, you should register it there, so that it appears on the list. File looks like that:
-
-```ini
-CLEAR_LOG
-HIDE_OPTIONS
-PERSONALITY_BOOKS
-UCI_ELO
-
-Amanda=amanda.txt
-Ampere=ampere.txt
-Cloe=cloe.txt
-Deborah=deborah.txt
-Defender=defender.txt
-Dynamic=dynamic.txt
-Grumpy=grumpy.txt
-Partisan=partisan.txt
-Pawnsacker=pawnsacker.txt
-Pedrita=pedrita.txt
-Preston=preston.txt
-Simple=simple.txt
-Spitfire=spitfire.txt
-Strangler=strangler.txt
-Swapper=swapper.txt
-```
-
-## Predefined personalities
-
-Since its inception, Rodent project has been about creating an engine that allows modification of its playing style – just like ChessMaster series, only better. Code changes in the new version meant that old personalities are no longer usable, so I felt the need for creating a new set. I hope you will find it interesting.
+Available personality aliases are registered in `personalities/basic.ini`.
 
 ### Amanda
 
@@ -100,39 +67,6 @@ Based on Rodent III personality by Brendan J. Norman. Plays boa constrictor styl
 ### Swapper
 
 A Grandmaster-strength configuration designed to aggressively exchange pieces and simplify the board, resulting in a high draw rate.
-
-## Appendix: Algorithm used for interpolation between competing piece/square scores
-
-1. Two competing parameters describing the same aspect of evaluated chess position are needed. They will be called `hypothesis1` and `hypothesis2`. It helps if these scores are large, therefore in the first experiment piece/square table score has been used.
-
-2. Each of the hypotheses has initial weight associated with it: `percentage1` and `percentage2`. The weights need not to be equal or to sum up to 100.
-
-3. We calculate a difference between both hypotheses, henceforth called `delta`:
-
-   ```cpp
-   delta = std::abs(hypothesis1 - hypothesis2);
-   ```
-
-4. Value of `delta` is used to calculate the shift factor. The first formula that worked has been:
-
-   ```cpp
-   shift = std::min(sqrt(delta), 20);
-   ```
-
-   Later, maximum percentage shift value has been raised to 25. It is possible that sigmoid or logarithmic function will work better. All that is needed is a reasonable way of using `delta` to arrive at a value not greater than either of percentages.
-
-5. We apply shift as follows:
-
-   ```cpp
-   if (hypothesis1 > hypothesis2)
-       rebalanced = hypothesis1 * (percentage1-shift)
-                  + hypothesis2 * (percentage2+shift)
-   if (hypothesis1 < hypothesis2)
-       rebalanced = hypothesis1 * (percentage1+shift)
-                  + hypothesis2 * (percentage2-shift)
-   ```
-
-    Note that in example code hypothesis that proposes higher score is less trusted and its score diminished accordingly. This approach has certain philosophical appeal (evaluation function would be awarded for not trusting itself), but should not be treated as inherent property of the algorithm.
 
 ## Contributing
 
