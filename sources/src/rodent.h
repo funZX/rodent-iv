@@ -799,10 +799,6 @@ class cGlobals {
     bool goodbye;
     bool usePersonalityFiles;
 	bool scoreJump;
-    bool showPersonalityFile;
-    bool useUciPersonalitySet;
-    std::string personalityW;
-    std::string personalityB;
     glob_int depthReached;
     int moves_from_start; // to restrict book depth for weaker levels
     int numberOfThreads;
@@ -1121,7 +1117,6 @@ extern bool SkipBeginningOfLog;
 void FullPathEndSlash(std::wstring &pathWStr);
 void SetRodentHomeDir();
 void CreateRodentHome(const char *RodentDir);
-void ChangePersonalitySet(int persSetNo);
 
 extern unsigned char CastleFile_RQ;
 extern unsigned char CastleFile_RK;

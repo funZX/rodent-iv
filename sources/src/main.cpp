@@ -163,7 +163,6 @@ void cGlobals::Init() {
     isReadingPersonality = false;
     usePersonalityFiles = true;
     useBooksFromPers = true;
-    showPersonalityFile = false;
     numberOfThreads = 1;
 	if (Glob.threadOverride)
 		numberOfThreads = Glob.threadOverride;
@@ -187,9 +186,6 @@ void cGlobals::Init() {
     eloSlider = true;
 	multiPv = 1;
     CastleNotation = KingMove;
-    useUciPersonalitySet = false;
-    personalityW = "";
-    personalityB = "";
 }
 
 bool cGlobals::CanReadBook() {
