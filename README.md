@@ -31,25 +31,6 @@ The optional move sequence accepts SAN or UCI moves. Omit it to inspect the star
 uv run tools/check_book.py book.bin "e4 c5" --depth 3
 ```
 
-## Contributing
-
-If you add something to Rodent IV, keep the following in mind:
-
-1. Prefer small patches; they are easier to review and safer to fix.
-2. Starting with bug fixes reduces the risk of building features on faulty behavior.
-3. Keep useful diagnostic code, perhaps behind a compile-time flag.
-4. For non-functional changes, run the `bench` command and compare node counts.
-5. For Elo-focused changes, test at least 1,000 games when practical.
-6. Strength is not the only goal: personalities and playing style are important to Rodent.
-7. Treat Rodent as legacy software and tread carefully when refactoring.
-8. Avoid overdoing automatic tuning; it can remove the engine's style.
-9. Preserve the quirks and features that make Rodent what it is.
-10. Enjoy—Rodent is meant to be fun.
-
-## License
-
-Rodent IV is distributed under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE).
-
 ## Personality creator
 
 If you ask what happened to creating new personalities – now this is done either with JavaScript-based personality editor, located in tools folder, or by manually editing text files. Personality editor can be used offline.
@@ -60,22 +41,19 @@ If you ask what happened to creating new personalities – now this is done eith
 
 There is `basic.ini` file in personalities folder. If you create new personality, you should register it there, so that it appears on the list. File looks like that:
 
-> **Historical/source example:** This listing is reproduced from the PDF and may be outdated.
-
 ```ini
+CLEAR_LOG
 HIDE_OPTIONS
 PERSONALITY_BOOKS
 UCI_ELO
-HIDE_PERSFILE
 
 Amanda=amanda.txt
 Ampere=ampere.txt
 Cloe=cloe.txt
 Deborah=deborah.txt
 Defender=defender.txt
+Dynamic=dynamic.txt
 Grumpy=grumpy.txt
-Morphy=morphy.txt
-Nimzowitsch=nimzowitsch.txt
 Partisan=partisan.txt
 Pawnsacker=pawnsacker.txt
 Pedrita=pedrita.txt
@@ -83,16 +61,8 @@ Preston=preston.txt
 Simple=simple.txt
 Spitfire=spitfire.txt
 Strangler=strangler.txt
-Tal=tal.txt
+Swapper=swapper.txt
 ```
-
-## What’s new
-
-The last version of Rodent is also the most evaluation-heavy one. I have added several new patterns and one outlandish idea that gave a bit less than it promised, but just enough to justify adding it in. I guess I wanted to show it in public before implementing it in a closed course project some time in the future.
-
-Another addition that I like is space evaluation. It returns rather high scores, but they tend to cancel out, and make the engine’s play in the center more ambitious. Only after adding this feature I dared to create Morphy personality (which, by the way, uses also “forward” piece/square table set).
-
-The engine uses two piece/square sets, primary and secondary, that can be chosen out of five. This alone allows creation of many more unique personalities, but it is not the end of the story. Weights of these tables are adjusted at runtime, depending which set scores better. It means that the engine can adjust its style as it plays. The rough outline of the algorithm – which may well be used for other evaluation parameters such as mobility – will be shown in the appendix.
 
 ## Predefined personalities
 
@@ -101,6 +71,10 @@ Since its inception, Rodent project has been about creating an engine that allow
 ### Amanda
 
 First and foremost, an attacker; her second consideration is piece activity. Plays gambit openings.
+
+### Ampere
+
+A sharp, hyper-aggressive attacking style designed to play energetic, high-voltage chess.
 
 ### Cloe
 
@@ -114,13 +88,13 @@ Picture her as a dark-haired, slender, melancholy woman. She is a defensive play
 
 Imagine him in an expensive suit, looking more like a CEO than a chess player. Strong, rational, if mildly pessimistic personality. Plays solid openings. Ready to take draw in dead equal positions.
 
+### Dynamic
+
+A Grandmaster-strength style built around piece mobility, open lines, and active, flexible play.
+
 ### Grumpy
 
 Imagine him as a player already past his prime, disrespectful towards his opponents and still quite dangerous. Grumpy likes restricting enemy movement and attacking, enjoys closed positions and expects to win. Because of his age, he plays mostly not too modern openings (for example, he likes Tarrasch defense).
-
-### Morphy
-
-Impersonation of Paul Morphy. Emphasizes mobility, then king attack, prefers open positions.
 
 ### Partisan
 
@@ -151,6 +125,10 @@ Picture him as a tall man in a brown leather jacket. He likes active play but de
 ### Strangler
 
 Based on Rodent III personality by Brendan J. Norman. Plays boa constrictor style, but has strong preference for attack, likely to sacrifice for positional reasons. Much more temperamental version of Grumpy, very human-like play. May be overoptimistic in endgames with queens.
+
+### Swapper
+
+A Grandmaster-strength configuration designed to aggressively exchange pieces and simplify the board, resulting in a high draw rate.
 
 ## Appendix: Algorithm used for interpolation between competing piece/square scores
 
@@ -183,4 +161,23 @@ Based on Rodent III personality by Brendan J. Norman. Plays boa constrictor styl
                   + hypothesis2 * (percentage2-shift)
    ```
 
-   Note that in example code hypothesis that proposes higher score is less trusted and its score diminished accordingly. This approach has certain philosophical appeal (evaluation function would be awarded for not trusting itself), but should not be treated as inherent property of the algorithm.
+    Note that in example code hypothesis that proposes higher score is less trusted and its score diminished accordingly. This approach has certain philosophical appeal (evaluation function would be awarded for not trusting itself), but should not be treated as inherent property of the algorithm.
+
+## Contributing
+
+If you add something to Rodent IV, keep the following in mind:
+
+1. Prefer small patches; they are easier to review and safer to fix.
+2. Starting with bug fixes reduces the risk of building features on faulty behavior.
+3. Keep useful diagnostic code, perhaps behind a compile-time flag.
+4. For non-functional changes, run the `bench` command and compare node counts.
+5. For Elo-focused changes, test at least 1,000 games when practical.
+6. Strength is not the only goal: personalities and playing style are important to Rodent.
+7. Treat Rodent as legacy software and tread carefully when refactoring.
+8. Avoid overdoing automatic tuning; it can remove the engine's style.
+9. Preserve the quirks and features that make Rodent what it is.
+10. Enjoy—Rodent is meant to be fun.
+
+## License
+
+Rodent IV is distributed under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE).
