@@ -1,35 +1,6 @@
 # Rodent IV
 
-Rodent IV is a UCI-compatible chess engine derived from Sungorus 1.4. The project includes the engine source, Polyglot opening books, and personality files that configure distinct playing styles. It is legacy software; small, carefully tested changes are preferred.
-
-## Build on Linux
-
-The engine is written in C++14 and builds with GNU Make and `g++`:
-
-```sh
-mkdir -p mac
-make -C sources
-```
-
-The executable is written to `mac/rodentIV`. The `books/` and `personalities/` directories are separate runtime data; keep them accessible alongside the engine or configure the paths supported by Rodent.
-
-## Releases
-
-Push a version tag in the form `vX.Y.Z` (for example, `v1.2.3`) to trigger the GitHub Actions release workflow. The workflow builds Windows and Linux binaries, then publishes them with a separate `data.zip` containing the `books/` and `personalities/` runtime data.
-
-## Inspect a Polyglot book
-
-`tools/check_book.py` inspects a Polyglot `.bin` opening book using [`python-chess`](https://python-chess.readthedocs.io/). Run it with [uv](https://docs.astral.sh/uv/), which installs the script's declared dependency:
-
-```sh
-uv run tools/check_book.py book.bin "e4"
-```
-
-The optional move sequence accepts SAN or UCI moves. Omit it to inspect the starting position. Use `--depth N` to display a continuation tree deeper than one ply; for example:
-
-```sh
-uv run tools/check_book.py book.bin "e4 c5" --depth 3
-```
+Rodent IV is a UCI-compatible chess engine derived from Sungorus 1.4. The project includes the engine source, Polyglot opening books, and personality files that configure distinct playing styles.
 
 ## Personality creator
 
