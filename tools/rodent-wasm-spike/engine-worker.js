@@ -125,7 +125,7 @@ function startEngine(commands) {
   reportStage('engine-import-returned');
 }
 
-self.onmessage = ({ data }) => {
+function handleWorkerMessage({ data }) {
   reportStage(
     firstMessageReceived ? 'worker-message-received' : 'first-message-received',
     { requestType: data?.type },
@@ -142,4 +142,6 @@ self.onmessage = ({ data }) => {
   } catch (error) {
     self.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
-};
+}
+
+self.addEventListener('message', handleWorkerMessage);
