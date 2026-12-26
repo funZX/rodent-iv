@@ -15,7 +15,7 @@ The executable is written to `mac/rodentIV`. The `books/` and `personalities/` d
 
 ## Releases
 
-Push a version tag in the form `vX.Y.Z` (for example, `v1.2.3`) to trigger the GitHub Actions release workflow. The workflow builds Windows and Linux binaries, then publishes them with a separate `data.zip` containing the opening books, personalities, and files from `exe/`.
+Push a version tag in the form `vX.Y.Z` (for example, `v1.2.3`) to trigger the GitHub Actions release workflow. The workflow builds Windows and Linux binaries, then publishes them with a separate `data.zip` containing the `books/` and `personalities/` runtime data.
 
 ## Inspect a Polyglot book
 

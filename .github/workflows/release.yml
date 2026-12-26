@@ -58,11 +58,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dataPackageDir | Out-Null
           Copy-Item -Path .\books -Destination (Join-Path $dataPackageDir 'books') -Recurse
           Copy-Item -Path .\personalities -Destination (Join-Path $dataPackageDir 'personalities') -Recurse
-          $exeDataFiles = Get-ChildItem -Path .\exe -File -Force
-          if (-not $exeDataFiles) {
-            throw 'Could not find data files in the exe folder.'
-          }
-          $exeDataFiles | Copy-Item -Destination $dataPackageDir
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::CreateFromDirectory(
             $dataPackageDir,
