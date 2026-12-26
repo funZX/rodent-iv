@@ -25,8 +25,11 @@
         report(message);
         if (navigator.sendBeacon) navigator.sendBeacon('/__spike_log', message);
       };
+      recordWorkerStage('Page', { stage: 'page-script-loaded' });
       const waitForWorker = (name, commands, onMessage = () => {}) => new Promise((resolve, reject) => {
+        recordWorkerStage(name, { stage: 'creating-worker' });
         const worker = new Worker('./engine-worker.js');
+        recordWorkerStage(name, { stage: 'worker-created' });
         const lines = [];
         const timer = setTimeout(() => {
           worker.terminate();
@@ -61,6 +64,7 @@
           }
         };
         worker.postMessage({ type: 'run', commands });
+        recordWorkerStage(name, { stage: 'run-message-posted' });
       });
       const assert = (condition, message) => {
         if (!condition) throw new Error(message);

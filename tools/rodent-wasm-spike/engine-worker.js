@@ -59,6 +59,9 @@ function reportStage(stage, details = {}) {
   self.postMessage({ type: 'stage', stage, ...details });
 }
 
+reportStage('worker-script-loaded');
+let firstMessageReceived = false;
+
 function startEngine(commands) {
   if (started) throw new Error('Rodent Worker can only be started once.');
   if (!Array.isArray(commands) || commands.some((line) => typeof line !== 'string')) {
@@ -100,6 +103,11 @@ function startEngine(commands) {
 }
 
 self.onmessage = ({ data }) => {
+  reportStage(
+    firstMessageReceived ? 'worker-message-received' : 'first-message-received',
+    { requestType: data?.type },
+  );
+  firstMessageReceived = true;
   try {
     if (data?.type === 'run') {
       startEngine(data.commands);
