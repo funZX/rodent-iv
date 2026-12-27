@@ -125,7 +125,7 @@
             'setoption name Threads value 1',
             'setoption name Personality value Dynamic',
             'setoption name Ponder value false',
-            'setoption name UseBook value false',
+            'setoption name OwnBook value false',
             'isready',
             'setoption name UCI_Chess960 value false',
             'setoption name UCI_Elo value 2000',
@@ -170,7 +170,7 @@
         ];
         const dataLines = await waitForWorker('Rodent data access', [
           ...engineSetup,
-          'setoption name UseBook value true',
+          'setoption name OwnBook value true',
           'position startpos',
           'go depth 1',
         ], (message) => {
@@ -178,6 +178,7 @@
             report(`PASS preloaded assets: ${message.files.map(({ path, size }) => `${path} (${size} bytes)`).join(', ')}`);
           }
         });
+        requireLine(dataLines, /^option name OwnBook type check default true$/, 'Rodent did not advertise OwnBook with its enabled default.');
         requireLine(dataLines, /^uciok$/, 'Rodent did not complete uci/uciok.');
         requireLine(dataLines, /^readyok$/, 'Rodent did not complete isready/readyok.');
         requireLine(dataLines, /reading personality 'dynamic\.txt' \(success\)/i, 'Rodent did not load Dynamic as dynamic.txt.');
@@ -198,7 +199,7 @@
               'setoption name Threads value 1',
               'setoption name Personality value Dynamic',
               'setoption name Ponder value false',
-              'setoption name UseBook value false',
+              'setoption name OwnBook value false',
             ]) {
               worker.postMessage({ type: 'command', line: command });
             }
@@ -235,12 +236,16 @@
 
         const searchLines = await waitForWorker('Rodent real search', [
           ...engineSetup,
-          'setoption name UseBook value false',
+          'setoption name OwnBook value false',
           'position startpos',
           'go depth 3',
         ]);
         requireLine(searchLines, /^uciok$/, 'Search Worker did not complete uci/uciok.');
         requireLine(searchLines, /^readyok$/, 'Search Worker did not complete isready/readyok.');
+        assert(
+          !searchLines.some((line) => /probing '.*\.bin'/.test(line)),
+          'OwnBook=false still probed an internal book.'
+        );
         requireLine(searchLines, /^info depth [2-9]\b/, 'Rodent did not report completed search iterations.');
         requireStartPositionBestmove(searchLines, 'Rodent search did not return a legal start-position bestmove.');
         report('PASS book-disabled real depth-3 search returned a legal-shape UCI bestmove.');
@@ -248,7 +253,7 @@
         let stopSent = false;
         const stopLines = await waitForWorker('Rodent active-search stop', [
           ...engineSetup,
-          'setoption name UseBook value false',
+          'setoption name OwnBook value false',
           'position startpos',
           'go infinite',
         ], (message, worker) => {

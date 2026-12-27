@@ -167,7 +167,7 @@ void PrintUciOptions() {
     }
 	printfUciOut("option name Verbose type check default %s\n", Glob.isNoisy ? "true" : "false");
     printfUciOut("option name Ponder type check default %s\n", Par.use_ponder ? "true" : "false");
-    printfUciOut("option name UseBook type check default %s\n", Par.useBook ? "true" : "false");
+    printfUciOut("option name OwnBook type check default %s\n", Par.useBook ? "true" : "false");
     printfUciOut("option name VerboseBook type check default %s\n", Par.verboseBook ? "true" : "false");
     printfUciOut("option name MobilityRebalancing type check default %s\n", Par.useMobilityRebalancing ? "true" : "false");
 
@@ -438,7 +438,7 @@ void ParseSetoption(const char *ptr) {
             Glob.CastleNotation = KingMove;
     } else if (strcmp(name, "uci_chess960") == 0)                            {
         valuebool(Par.chess960, value);
-    } else if (strcmp(name, "usebook") == 0)                                 {
+    } else if (strcmp(name, "ownbook") == 0)                                 {
         valuebool(Par.useBook, value);
     } else if (strcmp(name, "verbosebook") == 0)                             {
         valuebool(Par.verboseBook, value);
