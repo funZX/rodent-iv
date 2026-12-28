@@ -423,12 +423,12 @@ std::string GetFullPath(const char *exe_file) {
 
 void printfLog(const char *preStr, const char *fmt, ...)
 {
-    va_list ap;
-
-    va_start(ap, fmt);
-
-    if (strcmp(preStr, ">> ")) // uci-in needn't echo
-        vfprintf(stdout, fmt, ap);
+    if (strcmp(preStr, ">> ")) { // uci-in needn't echo
+        va_list stdout_args;
+        va_start(stdout_args, fmt);
+        vfprintf(stdout, fmt, stdout_args);
+        va_end(stdout_args);
+    }
 
     if (LogFileWStr != L"" && !SkipBeginningOfLog) {
 
@@ -439,13 +439,14 @@ void printfLog(const char *preStr, const char *fmt, ...)
             logFile = fopen(WStr2Str(LogFileWStr).c_str(), "a+");
             if (logFile) {
                 fprintf(logFile, "%s", preStr);
-                vfprintf(logFile, fmt, ap);
+                va_list log_args;
+                va_start(log_args, fmt);
+                vfprintf(logFile, fmt, log_args);
+                va_end(log_args);
                 fclose(logFile);
             }
         }
     }
-
-    va_end(ap);
 }
 
 bool IsProcessRunning(const char *processToFind)
