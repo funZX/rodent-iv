@@ -14,6 +14,10 @@ First and foremost, an attacker; her second consideration is piece activity. Pla
 
 A sharp, hyper-aggressive attacking style designed to play energetic, high-voltage chess.
 
+### Balanced
+
+Balanced personality, likely to sacrifice modest amount of material, often goes for active defence in the endgame.
+
 ### Cloe
 
 Cloe likes closed positions, pawn storms and sound pawn structure. The only thing she prefers to a closed position is a closed position with a single open file, owned by her rooks. She is a proud practitioner of the French and King’s Indian defenses.
@@ -41,8 +45,6 @@ He starts slowly, using openings that do not occupy much space in the center, bu
 ### Pawnsacker
 
 Picture him as a young, up-and-coming grandmaster, who has not yet reached his true potential. Thin, energetic, likes flashy moves a bit too much. He tends to part with his pawns from time to time.
-
-Balanced personality, likely to sacrifice modest amount of material, often goes for active defence in the endgame.
 
 ### Pedrita
 

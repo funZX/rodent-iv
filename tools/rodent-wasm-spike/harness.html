@@ -166,6 +166,7 @@
           'setoption name Ponder value false',
           'isready',
           'setoption name Verbose value true',
+          'setoption name Personality value Balanced',
           'setoption name Personality value Dynamic',
         ];
         const dataLines = await waitForWorker('Rodent data access', [
@@ -178,13 +179,28 @@
             report(`PASS preloaded assets: ${message.files.map(({ path, size }) => `${path} (${size} bytes)`).join(', ')}`);
           }
         });
+        const personalityOption = dataLines.find((line) => line.startsWith('option name Personality type combo '));
+        assert(personalityOption, 'Rodent did not advertise its Personality combo.');
+        const advertisedPersonalities = [...personalityOption.matchAll(/\bvar ([A-Za-z0-9_-]+)/g)]
+          .map(([, personality]) => personality);
+        const expectedPersonalities = [
+          'Amanda', 'Ampere', 'Balanced', 'Cloe', 'Deborah', 'Defender', 'Dynamic',
+          'Grumpy', 'Partisan', 'Pawnsacker', 'Pedrita', 'Preston', 'Simple',
+          'Spitfire', 'Strangler', 'Swapper',
+        ];
+        assert(
+          expectedPersonalities.every((personality) => advertisedPersonalities.includes(personality))
+            && advertisedPersonalities.length === expectedPersonalities.length,
+          `Rodent Personality combo did not preserve all existing entries and add Balanced: ${advertisedPersonalities.join(', ')}`,
+        );
         requireLine(dataLines, /^option name OwnBook type check default true$/, 'Rodent did not advertise OwnBook with its enabled default.');
         requireLine(dataLines, /^uciok$/, 'Rodent did not complete uci/uciok.');
         requireLine(dataLines, /^readyok$/, 'Rodent did not complete isready/readyok.');
+        requireLine(dataLines, /reading personality 'balanced\.txt' \(success\)/i, 'Rodent did not load Balanced as balanced.txt.');
         requireLine(dataLines, /reading personality 'dynamic\.txt' \(success\)/i, 'Rodent did not load Dynamic as dynamic.txt.');
         requireLine(dataLines, /probing 'guide\/active\.bin'/i, 'Rodent did not probe Dynamic’s bundled guide book.');
         requireStartPositionBestmove(dataLines, 'Book-backed UCI session did not return a legal start-position bestmove.');
-        report('PASS UCI and ready handshakes; Dynamic personality and bundled books were accessed.');
+        report('PASS Personality combo preserved all 15 existing aliases and added Balanced; Balanced and Dynamic profiles and bundled books were accessed.');
 
         let delayedReadyBarriers = 0;
         const delayedLines = await waitForWorker('Rodent delayed UCI input', [
