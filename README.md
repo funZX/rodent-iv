@@ -90,6 +90,13 @@ uv run tools/inspect_book.py books/rodent.bin "e4 c5 Nf3"
 
 # Show the continuation tree to 3 plies
 uv run tools/inspect_book.py books/rodent.bin "e4 e5" --depth 3
+
+# Export openings as chapters (one PGN game per opening with all book
+# variations) for import into a Lichess study
+uv run tools/polyglot_to_study.py books/rodent.bin \
+  --chapter "Ruy Lopez: e4 e5 Nf3 Nc6 Bb5" \
+  --chapter "Sicilian: e4 c5" \
+  --max-ply 8 --output books/repertoire.pgn
 ```
 
 ## Contributing
