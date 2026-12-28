@@ -70,6 +70,28 @@ Based on Rodent III personality by Brendan J. Norman. Plays boa constrictor styl
 
 A Grandmaster-strength configuration designed to aggressively exchange pieces and simplify the board, resulting in a high draw rate.
 
+## Tools
+
+Python tools in `tools/` use PEP 723 inline dependency metadata, so they can
+be run directly with `uv`:
+
+```bash
+# Build a Polyglot book from the Lichess opening explorer.
+# Set LICHESS_TOKEN (or pass --token) for API access; progress is
+# checkpointed and resumes automatically if interrupted.
+uv run tools/build_lichess_book.py \
+  --fen "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" \
+  --max-ply 30 --min-share 0.10 --min-games 50 \
+  --speeds blitz,rapid,classical \
+  --output books/lichess_10pct_30ply.bin
+
+# Inspect responses for a position in a Polyglot book
+uv run tools/inspect_book.py books/rodent.bin "e4 c5 Nf3"
+
+# Show the continuation tree to 3 plies
+uv run tools/inspect_book.py books/rodent.bin "e4 e5" --depth 3
+```
+
 ## Contributing
 
 If you add something to Rodent IV, keep the following in mind:
