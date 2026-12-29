@@ -26,7 +26,7 @@ MAX_DELAY = 30.0
 
 def build_headers(token: str | None) -> dict:
     """Build request headers, including a descriptive User-Agent and optional token."""
-    token = token or os.environ.get("LICHESS_TOKEN")
+    token = token or os.environ.get("LICHESS_API_TOKEN")
     headers = {"User-Agent": USER_AGENT}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -41,18 +41,25 @@ def retry_after_seconds(resp: requests.Response) -> float:
         return 60.0
 
 
-def make_fetcher(token: str | None, delay: float):
-    """Create a paced explorer fetcher that backs off when rate limited."""
+def make_fetcher(token: str | None, delay: float, pacing: dict | None = None):
+    """Create a paced explorer fetcher that adapts to rate limits.
+
+    `pacing` is a mutable dict (shared with checkpointing) holding the current
+    "delay" and a "safe_floor" learned from 429 responses.
+    """
     headers = build_headers(token)
     min_delay = max(delay, 0.0)
-    pacing = {"delay": min_delay}
+    state = pacing if pacing is not None else {}
+    state.setdefault("delay", min_delay)
+    state.setdefault("safe_floor", min_delay)
 
     def fetch_explorer_json(params: dict) -> dict:
         attempts = 0
         while attempts < MAX_ATTEMPTS:
-            if pacing["delay"] > 0:
-                time.sleep(pacing["delay"])
+            if state["delay"] > 0:
+                time.sleep(state["delay"])
 
+            started = time.monotonic()
             try:
                 resp = requests.get(API_URL, params=params, headers=headers, timeout=15)
             except requests.exceptions.RequestException as err:
@@ -60,13 +67,19 @@ def make_fetcher(token: str | None, delay: float):
                 print(f"Network error (attempt {attempts}/{MAX_ATTEMPTS}): {err}", flush=True)
                 time.sleep(2**attempts)
                 continue
+            latency = time.monotonic() - started
 
             if resp.status_code == 429:
-                pacing["delay"] = min(max(pacing["delay"] * 2, 2.0), MAX_DELAY)
-                wait = max(retry_after_seconds(resp), pacing["delay"])
+                pre_delay = state["delay"]
+                state["safe_floor"] = min(MAX_DELAY, max(state["safe_floor"], pre_delay * 1.25))
+                state["delay"] = min(
+                    MAX_DELAY, max(pre_delay * 1.5, 2.0, state["safe_floor"])
+                )
+                wait = max(retry_after_seconds(resp), state["delay"])
                 print(
-                    f"Rate limited (429). Sleeping {wait:.0f}s "
-                    f"(pacing delay now {pacing['delay']:.1f}s)...",
+                    f"Rate limited (429) after {latency:.2f}s latency. Sleeping {wait:.0f}s "
+                    f"(pre-delay {pre_delay:.2f}s -> delay {state['delay']:.2f}s, "
+                    f"safe floor {state['safe_floor']:.2f}s)...",
                     flush=True,
                 )
                 time.sleep(wait)
@@ -74,10 +87,12 @@ def make_fetcher(token: str | None, delay: float):
             if resp.status_code == 401:
                 raise RuntimeError(
                     "Explorer API returned 401 Unauthorized. "
-                    "Pass --token or set LICHESS_TOKEN to an API token with explorer access."
+                    "Pass --token or set LICHESS_API_TOKEN to an API token with explorer access."
                 )
             resp.raise_for_status()
-            pacing["delay"] = max(min_delay, pacing["delay"] * 0.999)
+            state["delay"] = max(
+                min_delay, state["safe_floor"], state["delay"] * 0.9995
+            )
             return resp.json()
 
         raise RuntimeError(f"Explorer API unreachable after {MAX_ATTEMPTS} attempts")
@@ -85,34 +100,52 @@ def make_fetcher(token: str | None, delay: float):
     return fetch_explorer_json
 
 
-def load_checkpoint(path: str, config: dict) -> dict:
-    """Load cached position data from a checkpoint if it matches this crawl."""
+def load_checkpoint(path: str, config: dict) -> tuple[dict, dict]:
+    """Load cached position data and pacing state if the checkpoint matches this crawl."""
     if not os.path.exists(path):
-        return {}
+        return {}, {}
 
     try:
         with open(path) as f:
             data = json.load(f)
     except (OSError, json.JSONDecodeError) as err:
         print(f"Could not read checkpoint {path}: {err}. Starting fresh.", flush=True)
-        return {}
+        return {}, {}
 
     if data.get("config") != config:
         print(f"Checkpoint {path} was created with different settings. Starting fresh.", flush=True)
-        return {}
+        return {}, {}
 
     nodes = {
         int(key): [tuple(entry) for entry in entries]
         for key, entries in data.get("nodes", {}).items()
     }
-    print(f"Resumed from checkpoint {path}: {len(nodes)} cached positions.", flush=True)
-    return nodes
+    pacing: dict = {}
+    saved_pacing = data.get("pacing") or {}
+    try:
+        if "delay" in saved_pacing:
+            pacing["delay"] = float(saved_pacing["delay"])
+        if "safe_floor" in saved_pacing:
+            pacing["safe_floor"] = float(saved_pacing["safe_floor"])
+    except (TypeError, ValueError):
+        pacing = {}
+    print(
+        f"Resumed from checkpoint {path}: {len(nodes)} cached positions"
+        + (f", delay {pacing['delay']:.2f}s" if "delay" in pacing else "")
+        + ".",
+        flush=True,
+    )
+    return nodes, pacing
 
 
-def save_checkpoint(path: str, config: dict, nodes: dict):
+def save_checkpoint(path: str, config: dict, nodes: dict, pacing: dict):
     """Atomically write crawl progress to disk."""
     payload = {
         "config": config,
+        "pacing": {
+            "delay": round(float(pacing.get("delay", 0.0)), 4),
+            "safe_floor": round(float(pacing.get("safe_floor", 0.0)), 4),
+        },
         "nodes": {str(key): [list(entry) for entry in entries] for key, entries in nodes.items()},
     }
     tmp_path = f"{path}.tmp"
@@ -121,7 +154,9 @@ def save_checkpoint(path: str, config: dict, nodes: dict):
     os.replace(tmp_path, path)
 
 
-def make_checkpoint_saver(path: str, config: dict, nodes: dict, interval: float = 30.0):
+def make_checkpoint_saver(
+    path: str, config: dict, nodes: dict, pacing: dict, interval: float = 30.0
+):
     """Create a throttled checkpoint saver callable."""
     last_saved = {"time": time.monotonic()}
 
@@ -129,7 +164,7 @@ def make_checkpoint_saver(path: str, config: dict, nodes: dict, interval: float 
         now = time.monotonic()
         if not force and now - last_saved["time"] < interval:
             return
-        save_checkpoint(path, config, nodes)
+        save_checkpoint(path, config, nodes, pacing)
         last_saved["time"] = now
         print(f"Checkpoint saved ({len(nodes)} positions) to {path}", flush=True)
 
@@ -287,13 +322,13 @@ def parse_args():
     parser.add_argument(
         "--delay",
         type=float,
-        default=1.0,
-        help="Initial delay in seconds between API requests (auto-increases on 429s)",
+        default=2.0,
+        help="Initial/minimum delay in seconds between API requests (adapts upward on 429s)",
     )
     parser.add_argument(
         "--token",
         default=None,
-        help="Lichess API token (falls back to the LICHESS_TOKEN environment variable)",
+        help="Lichess API token (falls back to the LICHESS_API_TOKEN environment variable)",
     )
     parser.add_argument(
         "--checkpoint",
@@ -329,9 +364,9 @@ if __name__ == "__main__":
     if args.fresh and os.path.exists(checkpoint_path):
         os.remove(checkpoint_path)
 
-    nodes = load_checkpoint(checkpoint_path, config)
+    nodes, pacing = load_checkpoint(checkpoint_path, config)
     explored = set()
-    maybe_save = make_checkpoint_saver(checkpoint_path, config, nodes)
+    maybe_save = make_checkpoint_saver(checkpoint_path, config, nodes, pacing)
 
     print(f"Crawling Lichess explorer (min_share={args.min_share:.0%}, min_games={args.min_games}, max_ply={args.max_ply})...", flush=True)
     try:
@@ -344,7 +379,7 @@ if __name__ == "__main__":
             max_ply=args.max_ply,
             ratings=args.ratings,
             speeds=args.speeds,
-            fetch=make_fetcher(args.token, args.delay),
+            fetch=make_fetcher(args.token, args.delay, pacing),
             maybe_save=maybe_save,
         )
     except KeyboardInterrupt:
